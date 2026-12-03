@@ -31,7 +31,7 @@
     },
     {
       "task_key": "silver",
-      "description": "Limpieza y reglas de negocio RS01-RS10 hacia laboratorio.silver",
+      "description": "Limpieza y reglas de negocio RS01-RS11 hacia laboratorio.silver",
       "depends_on": [
         { "task_key": "bronze" }
       ],

@@ -7,7 +7,7 @@
 -- MAGIC | Entradas | `laboratorio.bronze`: `bd_ordenes_anterior`, `bd_ordenes_activo`, `remisiones`, `muestras_fisicas`, `muestras_digitales`, `estandares`, `constantes_duplicados` |
 -- MAGIC | Salidas | 6 tablas en `laboratorio.silver`: `determinaciones`, `remisiones`, `muestras_recibidas`, `estandares`, `parametros`, `remisiones_bd_ordenes` |
 -- MAGIC | Forma de carga | Carga completa (`CREATE OR REPLACE`). Ejecutar dos veces da el mismo resultado (idempotencia) |
--- MAGIC | Reglas | RS01 unión sin solape · RS02 método · RS03 tipo de control · RS04 clase y origen del control · RS05 tenor · RS06 vacíos · RS07 remisión y reanálisis · RS08 reportada · RS09 relleno de remisión · RS10 marcas de posición · RS11 recepción de las remisiones anteriores al libro de recepción |
+-- MAGIC | Reglas | RS01 unión sin solape · RS02 método · RS03 tipo de control · RS04 clase y origen del control · RS05 tenor · RS06 vacíos · RS07 remisión y reanálisis · RS08 reportada · RS09 relleno de remisión · RS10 marcas de posición · RS11 recepción de las remisiones que no están en el libro de recepción |
 -- MAGIC | Principio | Ningún registro se borra (L31): limpiar es transformar y marcar. RS01 es la eliminación de duplicados de la guía |
 -- MAGIC | Metadata | Cada tabla conserva `_ingestion_timestamp` (bronze) y agrega `_silver_timestamp` |
 -- MAGIC | Fundamento | Guía, componente 2 · sección 7.2 a 7.4 del diseño aprobado |

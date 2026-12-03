@@ -3,7 +3,7 @@
 -- MAGIC # 04 · Gold: modelo dimensional, bitácora y vistas de métricas
 -- MAGIC | | |
 -- MAGIC |---|---|
--- MAGIC | Propósito | Dejar los datos de Silver en un modelo en estrella listo para el dashboard: dimensiones, dos tablas de hechos, una bitácora de ejecución y una vista por pregunta de negocio |
+-- MAGIC | Propósito | Dejar los datos de Silver en un modelo dimensional (constelación de hechos: dos hechos que comparten dimensiones) listo para el dashboard: dimensiones, dos tablas de hechos, una bitácora de ejecución y una vista por pregunta de negocio |
 -- MAGIC | Entradas | `laboratorio.silver`: `determinaciones`, `remisiones`, `remisiones_bd_ordenes`, `muestras_recibidas`, `parametros` · `laboratorio.gold.dim_estandar` (notebook 03, SCD tipo 2) |
 -- MAGIC | Salidas | `laboratorio.gold`: `dim_fecha`, `dim_cliente`, `dim_metodo`, `dim_control`, `fact_remision`, `fact_determinacion`, `bitacora_pipeline` y 6 vistas `v_pre*` |
 -- MAGIC | Forma de carga | Carga completa (`CREATE OR REPLACE`). La bitácora es la excepción: agrega una fila por ejecución |
