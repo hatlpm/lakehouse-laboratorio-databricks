@@ -14,6 +14,9 @@ Qué hace:
 3. Escribe el JSON en `archivo_salida` (por defecto analitica_laboratorio.lvdash.json junto a la especificación).
 4. Crea el dashboard o actualiza el que ya tiene ese nombre (idempotente) y lo publica con DBX_WAREHOUSE_ID.
 
+Parámetros de fecha de un dataset (:nombre en el SQL): "parametros": [{"nombre", "titulo", y "defecto": "hoy" o
+"AAAA-MM-DD", o "defecto_sql": "SELECT <una fecha>"}]. El valor por defecto queda fijo al generar.
+
 Requiere DBX_WAREHOUSE_ID y el perfil del CLI (los carga tools\\entorno.local.ps1).
 """
 
@@ -124,8 +127,33 @@ class Constructor:
         self.datasets = {}  # nombre -> sql
         self.columnas = {}  # nombre -> {col: tipo}
         self.parametros = {}  # nombre -> {parametro: valor por defecto}
+        self.defectos_sql = {}  # sql -> fecha ya calculada (varios datasets comparten la misma consulta)
         self.pruebas = []   # (widget, sql de validación)
         self.errores = []
+
+    def valor_defecto(self, ds, prm):
+        """Valor por defecto de un parámetro de fecha: 'hoy', una fecha fija (AAAA-MM-DD) o 'defecto_sql',
+        una consulta que devuelve una fecha y se ejecuta al generar (p. ej. el último día con reportes)."""
+        hoy = time.strftime("%Y-%m-%d")
+        sql = prm.get("defecto_sql")
+        if not sql:
+            defecto = prm.get("defecto", "hoy")
+            return hoy if defecto == "hoy" else defecto
+        if sql not in self.defectos_sql:
+            valor = None
+            if self.wh:
+                try:
+                    filas = self.wh.ejecutar(sql)
+                    valor = str(filas[0][0])[:10] if filas and filas[0][0] else None
+                except Exception as e:  # noqa: BLE001
+                    self.errores.append(f"dataset '{ds}', parámetro '{prm['nombre']}': defecto_sql falla: {str(e)[:300]}")
+            if not valor or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", valor):
+                print(f"  aviso: parámetro '{prm['nombre']}': defecto_sql sin fecha válida; se usa hoy ({hoy})")
+                valor = hoy
+            else:
+                print(f"  parámetro '{prm['nombre']}': valor por defecto {valor} (defecto_sql)")
+            self.defectos_sql[sql] = valor
+        return self.defectos_sql[sql]
 
     def tipo_col(self, ds, col):
         return self.columnas.get(ds, {}).get(col)
@@ -296,7 +324,7 @@ class Constructor:
             # Parámetros de fecha (:nombre en el SQL). Para validar se reemplazan por su valor por defecto.
             self.parametros[d["nombre"]] = {}
             for prm in d.get("parametros", []):
-                valor = time.strftime("%Y-%m-%d") if prm.get("defecto", "hoy") == "hoy" else prm["defecto"]
+                valor = self.valor_defecto(d["nombre"], prm)
                 self.parametros[d["nombre"]][prm["nombre"]] = valor
                 dataset.setdefault("parameters", []).append({
                     "displayName": prm.get("titulo", prm["nombre"]), "keyword": prm["nombre"], "dataType": "DATE",

@@ -128,25 +128,31 @@ Cobertura: 19.906 de las 19.995 determinaciones reportadas tienen horas (antes d
 
 | Indicador | Fórmula | Fuente | Pregunta | Límites declarados |
 |---|---|---|---|---|
-| % `EF-GRV` en plazo, por muestra | `avg(en_plazo)` sobre una fila por determinación reportada con horas; `en_plazo` es nulo fuera de `EF-GRV`, así que solo cuentan las `EF-GRV` | Dataset `g_muestra` (`fact_determinacion`) | PRE-2 | Fecha = día de recepción. Meta 90 % (va en el título de la tarjeta; no es un parámetro). Plazo en `silver.parametros` (DA-25) |
-| Horas por muestra (mediana) | `median(horas_respuesta)` | `g_muestra` | PRE-2 | Horas corridas. Las negativas quedan nulas (RG05) |
-| Horas a la primera entrega, por remisión (promedio) | `avg(horas_primera_entrega)` sobre una fila por remisión | Dataset `g_remision` (`fact_remision`) | PRE-2 | Fecha = día de recepción. Una remisión sin reporte no cuenta |
-| % de remisiones con primera entrega en 30 h | `avg(primera_en_plazo)`, con `primera_en_plazo = horas_primera_entrega <= plazo_horas_ef_grv` | `g_remision` | PRE-2 | Usa el mismo parámetro de 30 h para todas las remisiones, sin distinguir método |
+| % `EF-GRV` reportado en 30 h o menos | `avg(en_plazo)` sobre una fila por determinación reportada con horas; `en_plazo` es nulo fuera de `EF-GRV`, así que solo cuentan las `EF-GRV` | Tarjeta: `g_dia_muestra`; gráficos: `g_plazo` (`fact_determinacion`) | PRE-2 | Fecha = día de reporte. Meta 90 % (va en el título; no es un parámetro). Plazo en `silver.parametros` (DA-25) |
+| Cumplimiento del plazo de 30 h (`EF-GRV`) | `sum(determinaciones)` por `cumplimiento` (En plazo ≤ 30 h / Fuera de plazo > 30 h) | `g_plazo` | PRE-2 | Fecha = día de reporte. Una fila por determinación `EF-GRV` con `en_plazo` no nulo: en todo el año 16.341 + 2.142 = 18.483 |
+| Horas por muestra (mediana) | `median(horas_respuesta)` | Tarjeta: `g_dia_muestra`; gráfico: `g_muestra` | PRE-2 | Fecha = día de reporte. Horas corridas. Las negativas quedan nulas (RG05) |
+| Horas a la primera entrega, por remisión (promedio) | `avg(horas_primera_entrega)` sobre una fila por remisión | `g_dia_remision` (`fact_remision`) | PRE-2 | Fecha = día de la primera entrega (`fecha_primer_reporte`). Una remisión sin reporte no cuenta |
+| Muestras analizadas por mes | `sum(determinaciones)` por mes y método | `g_analizadas_mes` (`fact_determinacion`) | PRE-1 | Misma definición que "Determinaciones analizadas"; el total del año coincide con la vista (23.942) |
 | Remisiones recibidas | `sum(remisiones_recibidas)` | `v_pre1_muestras_dia` | PRE-1 | Fecha = fecha de recepción (RG14). Antes del libro de recepción solo existen las remisiones que llegaron a BD ordenes |
-| Muestras recibidas | `sum(muestras_recibidas)` | `v_pre1_muestras_dia` (en Gerencia, datasets `g_dia` y `g_flujo`) | PRE-1 | Las digitales salen de la copia `Muestras_digital`, no de los 481 libros (DAT-1). Una remisión con muestras físicas y digitales queda como `fisica`. Si la remisión viene de BD ordenes, cuenta los códigos de muestra registrados ahí |
+| Muestras recibidas | `sum(muestras_recibidas)` | `v_pre1_muestras_dia` (en Gerencia, datasets `g_dia_flujo` y `g_flujo`) | PRE-1 | Las digitales salen de la copia `Muestras_digital`, no de los 481 libros (DAT-1). Una remisión con muestras físicas y digitales queda como `fisica`. Si la remisión viene de BD ordenes, cuenta los códigos de muestra registrados ahí |
 | Determinaciones analizadas | `sum(determinaciones_analizadas)` | `v_pre1_muestras_dia` | PRE-1 | Unidad = determinación, no muestra. Cuenta las filas con fecha de reporte que no son control interno. Fecha = fecha de reporte (RG13) |
 | Determinaciones reportadas | `sum(determinaciones_reportadas)` en PRE-1; `sum(reportadas)` en PRE-4 | `v_pre1_muestras_dia`, `v_pre4_analisis` | PRE-1, PRE-4 | Reportada = estado `Cumple` o `Repeticion` y no es control interno (RS08) |
 | Sin reporte | `sum(sin_reporte)` | `v_pre4_analisis` | PRE-4 | Fecha = fecha de reporte; si no hay, fecha de la hoja. Incluye controles; se filtran con `clase_control` |
-| Remisiones pendientes | `count(*)`; antigüedad con `dias_antiguedad` | `v_pre1_pendientes` | PRE-1 | Pendiente = recibida sin ninguna determinación reportada (RG12). Una remisión con un solo reporte ya no cuenta. No depende de la fecha de corte |
-| Horas promedio de respuesta (vista) | `sum(suma_horas_respuesta) / sum(determinaciones_con_horas)` | `v_pre2_tiempo_respuesta` | PRE-2 | Fecha = fecha de reporte. Queda como definición sumable en SQL; la página Gerencia no la usa porque necesita la mediana y ubicar el tiempo en el día de recepción |
+| Remisiones pendientes | `count(*)`; antigüedad con `dias_antiguedad` | `v_pre1_pendientes` | PRE-1 | Pendiente = recibida sin ninguna determinación reportada (RG12). Una remisión con un solo reporte ya no cuenta. No depende del día elegido |
+| Horas promedio de respuesta (vista) | `sum(suma_horas_respuesta) / sum(determinaciones_con_horas)` | `v_pre2_tiempo_respuesta` | PRE-2 | Fecha = fecha de reporte. Queda como definición sumable en SQL; la página Gerencia no la usa porque necesita la mediana, que solo se calcula sobre filas sueltas |
 | Horas del cierre a la analítica | `horas_cierre_a_analitica` de la fila con `es_ultima_ejecucion` | `v_pre8_actualidad` | PRE-8 | El cierre se aproxima con el último `fecha_reporte`. Hora de Colombia. Una fila por ejecución del notebook |
 | % de controles que cumplen, por clase | `100 × sum(cumplen) / sum(evaluados)`, filtrado por `clase_control` | `v_pre10_controles_semana` | PRE-10 | Semana de lunes a domingo según la fecha de la hoja. Retalla sin evaluar (RG10). `sin_evaluar` muestra cuántos controles quedan fuera del porcentaje |
 
-**Fecha de corte (página Gerencia).** Los datasets `g_muestra`, `g_remision`, `g_dia` y `g_flujo` reciben el parámetro `fecha_corte` (por defecto, hoy) y filtran `fecha BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte`: el mes que termina en esa fecha. Los gráficos muestran ese mes día por día.
+**Dos controles de fecha (página Gerencia).**
+
+| Control | Tipo | Datasets | Qué hace |
+|---|---|---|---|
+| Día (tarjetas) | Parámetro `:dia` | `g_dia_flujo`, `g_dia_muestra`, `g_dia_remision` | Cada dataset filtra `fecha = :dia`. Por defecto, el último día con determinaciones reportadas; el generador lo calcula al publicar (`defecto_sql`) |
+| Rango de fechas (gráficos) | Filtro de rango sobre `fecha` | `g_plazo`, `g_flujo`, `g_muestra`, `g_analizadas_mes` | Los datasets traen todo el año, sin parámetro; el rango los recorta |
 
 Reglas para sumar en el dashboard:
 
 - Las vistas entregan conteos y sumas. Los promedios y porcentajes se calculan en el dashboard, después de filtrar.
 - Un porcentaje no se promedia entre días: se suman numerador y denominador, o se promedia un 0/1 sobre filas de detalle.
-- La mediana no se puede armar con sumas: por eso `g_muestra` y `g_remision` entregan filas de detalle (una determinación o una remisión).
+- La mediana no se puede armar con sumas: por eso `g_dia_muestra`, `g_muestra`, `g_plazo` y `g_dia_remision` entregan filas de detalle (una determinación o una remisión).
 - Cada vista y cada dataset expone `fecha` (DATE) para filtrar.

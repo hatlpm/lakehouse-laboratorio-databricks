@@ -231,12 +231,12 @@ Dashboard AI/BI "Analítica del laboratorio", conectado solo a Gold y creado por
 
 | Página | Indicadores principales | Filtros |
 |---|---|---|
-| Gerencia | Todo muestra el mes que termina en la fecha de corte, día por día. Tarjetas: % `EF-GRV` en plazo por muestra (meta 90 %), horas por muestra (mediana), horas a la primera entrega por remisión (promedio), % de remisiones con primera entrega en 30 h, muestras recibidas, determinaciones reportadas. Gráficos diarios: % en plazo, horas (mediana) por método, recibidas/analizadas/reportadas, % en plazo por cliente, horas a la primera entrega. Además: remisiones pendientes hoy y horas del último reporte a la analítica | Fecha de corte (parámetro), cliente, método |
+| Gerencia | Tarjetas de un día: muestras recibidas, determinaciones analizadas y reportadas, % `EF-GRV` reportado en 30 h o menos (meta 90 %), horas por muestra (mediana) y horas a la primera entrega por remisión (promedio). Además: remisiones pendientes hoy y horas del último reporte a la analítica. Gráficos de tendencia: cumplimiento del plazo de 30 h (`EF-GRV`, en plazo y fuera de plazo) y su %, recibidas/analizadas/reportadas por día, muestras analizadas por mes y método, % en plazo por cliente, horas (mediana) por método | Día (parámetro, solo tarjetas), rango de fechas (solo gráficos), cliente, método |
 | Operativo | Determinaciones, reportadas y sin reporte por semana, método, clase, tipo de muestra y cliente; tabla de remisiones pendientes | Fecha, cliente, método |
 | Control de calidad | Controles, % que cumple y sin evaluar, por semana y clase | Semana, clase de control, origen del control |
 | Calidad de datos | Reglas evaluadas, reglas que cumplen, filas que incumplen, tabla por regla | — |
 
-En Gerencia, el tiempo de respuesta se ubica en el día de recepción de la remisión; las determinaciones analizadas y reportadas, en su día de reporte. Las tarjetas de pendientes y de actualidad no dependen de la fecha de corte.
+En Gerencia hay dos controles de fecha. El **Día** mueve solo las tarjetas: por defecto es el último día con reportes. El **Rango de fechas** mueve solo los gráficos. Las muestras recibidas se cuentan en su día de recepción. Lo analizado, lo reportado y el tiempo de respuesta, en su día de reporte: así la tarjeta dice qué se entregó ese día y si salió a tiempo. Las tarjetas de pendientes y de actualidad no dependen del día.
 
 Cómo se calcula cada indicador: [docs/modelo_datos.md](docs/modelo_datos.md), sección 5. Los porcentajes, promedios y medianas se calculan después de filtrar, sumando numerador y denominador o calculando sobre filas de detalle; nunca se promedian promedios. Las capturas del dashboard no están en el repositorio porque muestran nombres reales de clientes.
 

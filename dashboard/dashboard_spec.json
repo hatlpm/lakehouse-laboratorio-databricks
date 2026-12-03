@@ -60,79 +60,106 @@
       ]
     },
     {
-      "nombre": "g_muestra",
-      "titulo": "Gerencia · tiempo de respuesta por muestra (mes hasta la fecha de corte)",
+      "nombre": "g_dia_flujo",
+      "titulo": "Gerencia · tarjetas del día: recibidas, analizadas y reportadas",
       "parametros": [
         {
-          "nombre": "fecha_corte",
-          "titulo": "Fecha de corte",
-          "defecto": "hoy"
+          "nombre": "dia",
+          "titulo": "Día",
+          "defecto_sql": "SELECT max(CAST(fecha_reporte AS DATE)) FROM laboratorio.gold.fact_determinacion WHERE es_reportada AND CAST(fecha_reporte AS DATE) < CAST(from_utc_timestamp(current_timestamp(), 'America/Bogota') AS DATE)"
         }
       ],
       "sql": [
-        "SELECT CAST(f.fecha_recepcion AS DATE) AS fecha, c.cliente_nombre, m.metodo_codigo,",
+        "SELECT fecha, cliente_nombre, muestras_recibidas, determinaciones_analizadas, determinaciones_reportadas",
+        "FROM laboratorio.gold.v_pre1_muestras_dia",
+        "WHERE fecha = :dia"
+      ]
+    },
+    {
+      "nombre": "g_dia_muestra",
+      "titulo": "Gerencia · tarjetas del día: tiempo de respuesta de lo reportado ese día",
+      "parametros": [
+        {
+          "nombre": "dia",
+          "titulo": "Día",
+          "defecto_sql": "SELECT max(CAST(fecha_reporte AS DATE)) FROM laboratorio.gold.fact_determinacion WHERE es_reportada AND CAST(fecha_reporte AS DATE) < CAST(from_utc_timestamp(current_timestamp(), 'America/Bogota') AS DATE)"
+        }
+      ],
+      "sql": [
+        "SELECT CAST(f.fecha_reporte AS DATE) AS fecha, c.cliente_nombre, m.metodo_codigo,",
         "       f.horas_respuesta, CAST(f.en_plazo AS INT) AS en_plazo",
         "FROM laboratorio.gold.fact_determinacion f",
         "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk",
         "JOIN laboratorio.gold.dim_metodo  m ON m.metodo_sk  = f.metodo_sk",
         "WHERE f.horas_respuesta IS NOT NULL",
-        "  AND CAST(f.fecha_recepcion AS DATE) BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
+        "  AND CAST(f.fecha_reporte AS DATE) = :dia"
       ]
     },
     {
-      "nombre": "g_remision",
-      "titulo": "Gerencia · tiempo de respuesta por remisión (mes hasta la fecha de corte)",
+      "nombre": "g_dia_remision",
+      "titulo": "Gerencia · tarjetas del día: remisiones con primera entrega ese día",
       "parametros": [
         {
-          "nombre": "fecha_corte",
-          "titulo": "Fecha de corte",
-          "defecto": "hoy"
+          "nombre": "dia",
+          "titulo": "Día",
+          "defecto_sql": "SELECT max(CAST(fecha_reporte AS DATE)) FROM laboratorio.gold.fact_determinacion WHERE es_reportada AND CAST(fecha_reporte AS DATE) < CAST(from_utc_timestamp(current_timestamp(), 'America/Bogota') AS DATE)"
         }
       ],
       "sql": [
-        "SELECT CAST(r.fecha_recepcion AS DATE) AS fecha, c.cliente_nombre, r.remision_id, r.muestras_recibidas,",
-        "       r.horas_primera_entrega, r.horas_entrega_completa,",
-        "       CAST(r.horas_primera_entrega  <= p.valor AS INT) AS primera_en_plazo,",
-        "       CAST(r.horas_entrega_completa <= p.valor AS INT) AS completa_en_plazo",
+        "SELECT CAST(r.fecha_primer_reporte AS DATE) AS fecha, c.cliente_nombre, r.horas_primera_entrega",
         "FROM laboratorio.gold.fact_remision r",
         "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = r.cliente_sk",
-        "CROSS JOIN (SELECT valor FROM laboratorio.silver.parametros WHERE parametro = 'plazo_horas_ef_grv') p",
-        "WHERE CAST(r.fecha_recepcion AS DATE) BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
-      ]
-    },
-    {
-      "nombre": "g_dia",
-      "titulo": "Gerencia · recibidas, analizadas y reportadas por día (mes hasta la fecha de corte)",
-      "parametros": [
-        {
-          "nombre": "fecha_corte",
-          "titulo": "Fecha de corte",
-          "defecto": "hoy"
-        }
-      ],
-      "sql": [
-        "SELECT fecha, cliente_nombre, remisiones_recibidas, muestras_recibidas, determinaciones_analizadas, determinaciones_reportadas",
-        "FROM laboratorio.gold.v_pre1_muestras_dia",
-        "WHERE fecha BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
+        "WHERE CAST(r.fecha_primer_reporte AS DATE) = :dia"
       ]
     },
     {
       "nombre": "g_flujo",
       "titulo": "Gerencia · recibidas, analizadas y reportadas por día, una fila por medida",
-      "parametros": [
-        {
-          "nombre": "fecha_corte",
-          "titulo": "Fecha de corte",
-          "defecto": "hoy"
-        }
-      ],
       "sql": [
         "SELECT fecha, cliente_nombre,",
         "       stack(3, '1 · Recibidas',  CAST(muestras_recibidas AS BIGINT),",
         "                '2 · Analizadas', CAST(determinaciones_analizadas AS BIGINT),",
         "                '3 · Reportadas', CAST(determinaciones_reportadas AS BIGINT)) AS (medida, cantidad)",
-        "FROM laboratorio.gold.v_pre1_muestras_dia",
-        "WHERE fecha BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
+        "FROM laboratorio.gold.v_pre1_muestras_dia"
+      ]
+    },
+    {
+      "nombre": "g_muestra",
+      "titulo": "Gerencia · horas de respuesta por determinación reportada, por día de reporte",
+      "sql": [
+        "SELECT CAST(f.fecha_reporte AS DATE) AS fecha, c.cliente_nombre, m.metodo_codigo, f.horas_respuesta",
+        "FROM laboratorio.gold.fact_determinacion f",
+        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk",
+        "JOIN laboratorio.gold.dim_metodo  m ON m.metodo_sk  = f.metodo_sk",
+        "WHERE f.horas_respuesta IS NOT NULL"
+      ]
+    },
+    {
+      "nombre": "g_plazo",
+      "titulo": "Gerencia · determinaciones EF-GRV reportadas, en plazo o fuera de plazo, por día de reporte",
+      "sql": [
+        "SELECT CAST(f.fecha_reporte AS DATE) AS fecha, c.cliente_nombre,",
+        "       CASE WHEN f.en_plazo THEN 'En plazo (≤ 30 h)' ELSE 'Fuera de plazo (> 30 h)' END AS cumplimiento,",
+        "       CAST(f.en_plazo AS INT) AS en_plazo, 1 AS determinaciones",
+        "FROM laboratorio.gold.fact_determinacion f",
+        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk",
+        "WHERE f.en_plazo IS NOT NULL"
+      ]
+    },
+    {
+      "nombre": "g_analizadas_mes",
+      "titulo": "Gerencia · determinaciones analizadas por día y mes de reporte, cliente y método",
+      "sql": [
+        "SELECT CAST(f.fecha_reporte AS DATE) AS fecha,",
+        "       CAST(date_trunc('MONTH', f.fecha_reporte) AS DATE) AS mes,",
+        "       cl.cliente_nombre, m.metodo_codigo, count(*) AS determinaciones",
+        "FROM laboratorio.gold.fact_determinacion f",
+        "JOIN laboratorio.gold.dim_control c  ON c.control_sk  = f.control_sk",
+        "JOIN laboratorio.gold.dim_metodo  m  ON m.metodo_sk   = f.metodo_sk",
+        "JOIN laboratorio.gold.dim_cliente cl ON cl.cliente_sk = f.cliente_sk",
+        "WHERE f.fecha_reporte IS NOT NULL",
+        "  AND NOT (c.origen_control = 'interno' AND c.clase_control IN ('Duplicado', 'Estándar', 'Blanco'))",
+        "GROUP BY ALL"
       ]
     }
   ],
@@ -142,28 +169,32 @@
       "widgets": [
         {
           "tipo": "texto",
-          "texto": "# Laboratorio · Vista de gerencia\nElige una **fecha de corte**: las tarjetas y los gráficos muestran el mes que termina ese día, día por día. El tiempo de respuesta va de la recepción de la remisión al reporte, en horas corridas, y se ubica en el día de recepción (preguntas PRE-1, PRE-2 y PRE-8)."
+          "texto": "# Laboratorio · Vista de gerencia\n**Tarjetas = un día.** Elige el **Día**: muestras recibidas ese día (por recepción) y lo analizado y reportado ese día (por reporte), con su tiempo de respuesta: qué se entregó ese día y si salió a tiempo.\n\n**Gráficos = tendencia.** Elige el **Rango de fechas**: los gráficos muestran la evolución día a día o mes a mes. El tiempo de respuesta va de la recepción de la remisión al reporte, en horas corridas (preguntas PRE-1, PRE-2 y PRE-8).",
+          "alto": 2
         },
         {
           "tipo": "filtro_parametro_fecha",
-          "titulo": "Fecha de corte (se muestra el mes anterior)",
-          "parametro": "fecha_corte",
+          "titulo": "Día (tarjetas)",
+          "parametro": "dia",
           "datasets": [
-            "g_muestra",
-            "g_remision",
-            "g_dia",
-            "g_flujo"
-          ]
+            "g_dia_flujo",
+            "g_dia_muestra",
+            "g_dia_remision"
+          ],
+          "nueva_fila": true
         },
         {
           "tipo": "filtro_seleccion",
           "titulo": "Cliente",
           "columna": "cliente_nombre",
           "datasets": [
+            "g_dia_flujo",
+            "g_dia_muestra",
+            "g_dia_remision",
+            "g_flujo",
             "g_muestra",
-            "g_remision",
-            "g_dia",
-            "g_flujo"
+            "g_plazo",
+            "g_analizadas_mes"
           ]
         },
         {
@@ -171,14 +202,41 @@
           "titulo": "Método",
           "columna": "metodo_codigo",
           "datasets": [
-            "g_muestra"
+            "g_dia_muestra",
+            "g_muestra",
+            "g_analizadas_mes"
           ]
         },
         {
           "tipo": "contador",
-          "dataset": "g_muestra",
-          "titulo": "% EF-GRV en plazo, por muestra (meta 90 %)",
-          "descripcion": "Determinaciones EF-GRV reportadas en 30 horas o menos / reportadas",
+          "dataset": "g_dia_flujo",
+          "titulo": "Muestras recibidas en el día",
+          "descripcion": "Por fecha de recepción de la remisión",
+          "valor": "muestras_recibidas",
+          "agregacion": "SUM",
+          "nueva_fila": true
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_dia_flujo",
+          "titulo": "Determinaciones analizadas en el día",
+          "descripcion": "Con fecha de reporte ese día, sin controles internos",
+          "valor": "determinaciones_analizadas",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_dia_flujo",
+          "titulo": "Determinaciones reportadas en el día",
+          "descripcion": "Estado Cumple o Repetición, sin controles internos, reportadas ese día",
+          "valor": "determinaciones_reportadas",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_dia_muestra",
+          "titulo": "% EF-GRV reportado en 30 h o menos (meta 90 %)",
+          "descripcion": "De las determinaciones EF-GRV reportadas ese día, las que tardaron 30 horas o menos desde la recepción",
           "valor": "en_plazo",
           "agregacion": "AVG",
           "formato": "porcentaje",
@@ -187,9 +245,9 @@
         },
         {
           "tipo": "contador",
-          "dataset": "g_muestra",
+          "dataset": "g_dia_muestra",
           "titulo": "Horas de respuesta por muestra (mediana)",
-          "descripcion": "De la recepción de la remisión al reporte de cada determinación",
+          "descripcion": "De lo reportado ese día: de la recepción de la remisión al reporte de cada determinación",
           "valor": "horas_respuesta",
           "agregacion": "MEDIAN",
           "formato": "numero",
@@ -197,9 +255,9 @@
         },
         {
           "tipo": "contador",
-          "dataset": "g_remision",
-          "titulo": "Horas a la primera entrega, por remisión (promedio)",
-          "descripcion": "De la recepción al primer reporte de la remisión; todas las remisiones pesan igual",
+          "dataset": "g_dia_remision",
+          "titulo": "Horas a la primera entrega por remisión (promedio)",
+          "descripcion": "Remisiones cuya primera entrega fue ese día: de la recepción al primer reporte; todas pesan igual",
           "valor": "horas_primera_entrega",
           "agregacion": "AVG",
           "formato": "numero",
@@ -207,55 +265,70 @@
         },
         {
           "tipo": "contador",
-          "dataset": "g_remision",
-          "titulo": "% de remisiones con primera entrega en 30 h",
-          "valor": "primera_en_plazo",
-          "agregacion": "AVG",
-          "formato": "porcentaje",
-          "decimales": 1,
+          "dataset": "pendientes",
+          "titulo": "Remisiones pendientes hoy",
+          "descripcion": "Recibidas sin ninguna determinación reportada. No depende del día elegido",
+          "valor": "remision_id",
+          "agregacion": "COUNT",
+          "ancho": 3,
           "nueva_fila": true
         },
         {
           "tipo": "contador",
-          "dataset": "g_dia",
-          "titulo": "Muestras recibidas",
-          "valor": "muestras_recibidas",
-          "agregacion": "SUM"
+          "dataset": "actualidad",
+          "titulo": "Horas del último reporte a la analítica",
+          "descripcion": "Entre el último reporte del laboratorio y la última carga del pipeline. No depende del día elegido",
+          "valor": "horas_cierre_a_analitica",
+          "agregacion": "MAX",
+          "formato": "numero",
+          "decimales": 1,
+          "ancho": 3
         },
         {
-          "tipo": "contador",
-          "dataset": "g_dia",
-          "titulo": "Determinaciones reportadas",
-          "descripcion": "Estado Cumple o Repetición, sin controles internos",
-          "valor": "determinaciones_reportadas",
-          "agregacion": "SUM"
+          "tipo": "texto",
+          "texto": "## Tendencia\nLos gráficos responden al **Rango de fechas** y al cliente; no dependen del Día de las tarjetas.",
+          "ancho": 4,
+          "alto": 2,
+          "nueva_fila": true
         },
         {
-          "tipo": "lineas",
-          "dataset": "g_muestra",
-          "titulo": "% EF-GRV en plazo por día de recepción",
+          "tipo": "filtro_fecha",
+          "titulo": "Rango de fechas (gráficos)",
+          "columna": "fecha",
+          "datasets": [
+            "g_plazo",
+            "g_flujo",
+            "g_muestra",
+            "g_analizadas_mes"
+          ]
+        },
+        {
+          "tipo": "barras",
+          "dataset": "g_plazo",
+          "titulo": "Cumplimiento del plazo de 30 h (EF-GRV) por día de reporte",
+          "descripcion": "Determinaciones EF-GRV reportadas cada día: en 30 horas o menos y en más de 30 horas",
           "x": "fecha",
-          "y": "en_plazo",
-          "agregacion": "AVG",
-          "formato": "porcentaje",
+          "y": "determinaciones",
+          "agregacion": "SUM",
+          "serie": "cumplimiento",
           "etiquetas": {
-            "fecha": "Día de recepción",
-            "en_plazo": "% en plazo"
+            "fecha": "Día de reporte",
+            "determinaciones": "Determinaciones",
+            "cumplimiento": "Cumplimiento"
           },
           "nueva_fila": true
         },
         {
           "tipo": "lineas",
-          "dataset": "g_muestra",
-          "titulo": "Horas de respuesta por muestra (mediana) por día de recepción",
+          "dataset": "g_plazo",
+          "titulo": "% EF-GRV reportado en 30 h o menos por día de reporte (meta 90 %)",
           "x": "fecha",
-          "y": "horas_respuesta",
-          "agregacion": "MEDIAN",
-          "serie": "metodo_codigo",
+          "y": "en_plazo",
+          "agregacion": "AVG",
+          "formato": "porcentaje",
           "etiquetas": {
-            "fecha": "Día de recepción",
-            "horas_respuesta": "Horas (mediana)",
-            "metodo_codigo": "Método"
+            "fecha": "Día de reporte",
+            "en_plazo": "% en plazo"
           }
         },
         {
@@ -277,8 +350,25 @@
         },
         {
           "tipo": "barras",
-          "dataset": "g_muestra",
+          "dataset": "g_analizadas_mes",
+          "titulo": "Muestras analizadas por mes",
+          "descripcion": "Determinaciones con fecha de reporte en el mes, sin controles internos (misma definición que la tarjeta de analizadas)",
+          "x": "mes",
+          "y": "determinaciones",
+          "agregacion": "SUM",
+          "serie": "metodo_codigo",
+          "etiquetas": {
+            "mes": "Mes de reporte",
+            "determinaciones": "Determinaciones analizadas",
+            "metodo_codigo": "Método"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "barras",
+          "dataset": "g_plazo",
           "titulo": "% EF-GRV en plazo por cliente",
+          "descripcion": "Determinaciones EF-GRV reportadas en el rango, en 30 horas o menos",
           "x": "cliente_nombre",
           "y": "en_plazo",
           "agregacion": "AVG",
@@ -286,39 +376,23 @@
           "etiquetas": {
             "cliente_nombre": "Cliente",
             "en_plazo": "% en plazo"
-          },
-          "nueva_fila": true
-        },
-        {
-          "tipo": "lineas",
-          "dataset": "g_remision",
-          "titulo": "Horas a la primera entrega por remisión (promedio) por día de recepción",
-          "x": "fecha",
-          "y": "horas_primera_entrega",
-          "agregacion": "AVG",
-          "etiquetas": {
-            "fecha": "Día de recepción",
-            "horas_primera_entrega": "Horas (promedio)"
           }
         },
         {
-          "tipo": "contador",
-          "dataset": "pendientes",
-          "titulo": "Remisiones pendientes hoy",
-          "descripcion": "Recibidas sin ninguna determinación reportada. No depende de la fecha de corte",
-          "valor": "remision_id",
-          "agregacion": "COUNT",
+          "tipo": "lineas",
+          "dataset": "g_muestra",
+          "titulo": "Horas de respuesta por muestra (mediana) por día de reporte y método",
+          "x": "fecha",
+          "y": "horas_respuesta",
+          "agregacion": "MEDIAN",
+          "serie": "metodo_codigo",
+          "ancho": 6,
+          "etiquetas": {
+            "fecha": "Día de reporte",
+            "horas_respuesta": "Horas (mediana)",
+            "metodo_codigo": "Método"
+          },
           "nueva_fila": true
-        },
-        {
-          "tipo": "contador",
-          "dataset": "actualidad",
-          "titulo": "Horas del último reporte a la analítica",
-          "descripcion": "Entre el último reporte del laboratorio y la última carga del pipeline",
-          "valor": "horas_cierre_a_analitica",
-          "agregacion": "MAX",
-          "formato": "numero",
-          "decimales": 1
         }
       ]
     },
