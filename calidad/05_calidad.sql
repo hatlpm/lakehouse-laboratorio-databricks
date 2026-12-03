@@ -279,9 +279,9 @@ reglas AS (
          abs((SELECT count(*) FROM laboratorio.silver.determinaciones) - (SELECT count(*) FROM fd)) AS filas_incumplen,
          'Detiene el pipeline: Gold perdió o duplicó determinaciones' AS accion
   UNION ALL
-  SELECT 'DQ35', 'gold', 'fact_remision', 'coherencia', 'Silver → Gold sin pérdida: filas de fact_remision = filas de silver.remisiones', 'ERROR',
-         (SELECT count(*) FROM laboratorio.silver.remisiones),
-         abs((SELECT count(*) FROM laboratorio.silver.remisiones) - (SELECT count(*) FROM fr)),
+  SELECT 'DQ35', 'gold', 'fact_remision', 'coherencia', 'Silver → Gold sin pérdida: filas de fact_remision = remisiones del libro de recepción + remisiones de BD ordenes', 'ERROR',
+         (SELECT count(*) FROM laboratorio.silver.remisiones) + (SELECT count(*) FROM laboratorio.silver.remisiones_bd_ordenes),
+         abs((SELECT count(*) FROM laboratorio.silver.remisiones) + (SELECT count(*) FROM laboratorio.silver.remisiones_bd_ordenes) - (SELECT count(*) FROM fr)),
          'Detiene el pipeline: Gold perdió o duplicó remisiones'
   UNION ALL
   SELECT 'DQ36', 'gold', 'fact_determinacion', 'coherencia', 'fecha_hoja_sk existe en dim_fecha', 'ERROR',

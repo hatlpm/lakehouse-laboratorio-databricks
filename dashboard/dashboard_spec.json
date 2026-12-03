@@ -3,35 +3,11 @@
   "archivo_salida": "analitica_laboratorio.lvdash.json",
   "datasets": [
     {
-      "nombre": "muestras_dia",
-      "titulo": "PRE-1 · Recibidas y reportadas por día y cliente",
-      "sql": [
-        "SELECT fecha, CAST(date_trunc('WEEK', fecha) AS DATE) AS semana, cliente_nombre,",
-        "       remisiones_recibidas, muestras_recibidas, determinaciones_analizadas, determinaciones_reportadas",
-        "FROM laboratorio.gold.v_pre1_muestras_dia"
-      ]
-    },
-    {
       "nombre": "pendientes",
       "titulo": "PRE-1 · Remisiones pendientes",
       "sql": [
         "SELECT fecha, remision_id, cliente_nombre, fecha_recepcion, tipo_remision, muestras_recibidas, dias_antiguedad",
         "FROM laboratorio.gold.v_pre1_pendientes"
-      ]
-    },
-    {
-      "nombre": "respuesta",
-      "titulo": "PRE-2 · Tiempo de respuesta por determinación reportada",
-      "sql": [
-        "SELECT CAST(f.fecha_reporte AS DATE) AS fecha,",
-        "       CAST(date_trunc('WEEK', f.fecha_reporte) AS DATE) AS semana,",
-        "       c.cliente_nombre, m.metodo_codigo,",
-        "       f.horas_respuesta,",
-        "       CAST(f.en_plazo AS INT) AS en_plazo",
-        "FROM laboratorio.gold.fact_determinacion f",
-        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk",
-        "JOIN laboratorio.gold.dim_metodo  m ON m.metodo_sk  = f.metodo_sk",
-        "WHERE f.horas_respuesta IS NOT NULL"
       ]
     },
     {
@@ -82,68 +58,568 @@
         "       accion, CAST(cumple AS INT) AS cumple",
         "FROM laboratorio.gold.v_calidad_ultima"
       ]
+    },
+    {
+      "nombre": "g_muestra",
+      "titulo": "Gerencia · tiempo de respuesta por muestra (mes hasta la fecha de corte)",
+      "parametros": [
+        {
+          "nombre": "fecha_corte",
+          "titulo": "Fecha de corte",
+          "defecto": "hoy"
+        }
+      ],
+      "sql": [
+        "SELECT CAST(f.fecha_recepcion AS DATE) AS fecha, c.cliente_nombre, m.metodo_codigo,",
+        "       f.horas_respuesta, CAST(f.en_plazo AS INT) AS en_plazo",
+        "FROM laboratorio.gold.fact_determinacion f",
+        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk",
+        "JOIN laboratorio.gold.dim_metodo  m ON m.metodo_sk  = f.metodo_sk",
+        "WHERE f.horas_respuesta IS NOT NULL",
+        "  AND CAST(f.fecha_recepcion AS DATE) BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
+      ]
+    },
+    {
+      "nombre": "g_remision",
+      "titulo": "Gerencia · tiempo de respuesta por remisión (mes hasta la fecha de corte)",
+      "parametros": [
+        {
+          "nombre": "fecha_corte",
+          "titulo": "Fecha de corte",
+          "defecto": "hoy"
+        }
+      ],
+      "sql": [
+        "SELECT CAST(r.fecha_recepcion AS DATE) AS fecha, c.cliente_nombre, r.remision_id, r.muestras_recibidas,",
+        "       r.horas_primera_entrega, r.horas_entrega_completa,",
+        "       CAST(r.horas_primera_entrega  <= p.valor AS INT) AS primera_en_plazo,",
+        "       CAST(r.horas_entrega_completa <= p.valor AS INT) AS completa_en_plazo",
+        "FROM laboratorio.gold.fact_remision r",
+        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = r.cliente_sk",
+        "CROSS JOIN (SELECT valor FROM laboratorio.silver.parametros WHERE parametro = 'plazo_horas_ef_grv') p",
+        "WHERE CAST(r.fecha_recepcion AS DATE) BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
+      ]
+    },
+    {
+      "nombre": "g_dia",
+      "titulo": "Gerencia · recibidas, analizadas y reportadas por día (mes hasta la fecha de corte)",
+      "parametros": [
+        {
+          "nombre": "fecha_corte",
+          "titulo": "Fecha de corte",
+          "defecto": "hoy"
+        }
+      ],
+      "sql": [
+        "SELECT fecha, cliente_nombre, remisiones_recibidas, muestras_recibidas, determinaciones_analizadas, determinaciones_reportadas",
+        "FROM laboratorio.gold.v_pre1_muestras_dia",
+        "WHERE fecha BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
+      ]
+    },
+    {
+      "nombre": "g_flujo",
+      "titulo": "Gerencia · recibidas, analizadas y reportadas por día, una fila por medida",
+      "parametros": [
+        {
+          "nombre": "fecha_corte",
+          "titulo": "Fecha de corte",
+          "defecto": "hoy"
+        }
+      ],
+      "sql": [
+        "SELECT fecha, cliente_nombre,",
+        "       stack(3, '1 · Recibidas',  CAST(muestras_recibidas AS BIGINT),",
+        "                '2 · Analizadas', CAST(determinaciones_analizadas AS BIGINT),",
+        "                '3 · Reportadas', CAST(determinaciones_reportadas AS BIGINT)) AS (medida, cantidad)",
+        "FROM laboratorio.gold.v_pre1_muestras_dia",
+        "WHERE fecha BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte"
+      ]
     }
   ],
   "paginas": [
     {
       "titulo": "Gerencia",
       "widgets": [
-        {"tipo": "texto", "texto": "# Laboratorio · Vista de gerencia\nCuánto entra, cuánto se reporta, en cuánto tiempo y qué tan al día están los datos (preguntas PRE-1, PRE-2 y PRE-8)."},
-        {"tipo": "filtro_fecha", "titulo": "Rango de fechas", "columna": "fecha", "datasets": ["muestras_dia", "respuesta"]},
-        {"tipo": "filtro_seleccion", "titulo": "Cliente", "columna": "cliente_nombre", "datasets": ["muestras_dia", "respuesta", "pendientes"]},
-        {"tipo": "filtro_seleccion", "titulo": "Método", "columna": "metodo_codigo", "datasets": ["respuesta"]},
-        {"tipo": "contador", "dataset": "muestras_dia", "titulo": "Muestras recibidas", "descripcion": "Suma de muestras de las remisiones recibidas", "valor": "muestras_recibidas", "agregacion": "SUM", "nueva_fila": true},
-        {"tipo": "contador", "dataset": "muestras_dia", "titulo": "Determinaciones reportadas", "descripcion": "Estado Cumple o Repetición, sin controles internos", "valor": "determinaciones_reportadas", "agregacion": "SUM"},
-        {"tipo": "contador", "dataset": "pendientes", "titulo": "Remisiones pendientes", "descripcion": "Recibidas sin ninguna determinación reportada", "valor": "remision_id", "agregacion": "COUNT"},
-        {"tipo": "contador", "dataset": "respuesta", "titulo": "Horas de respuesta (promedio)", "descripcion": "Horas corridas entre la recepción y el reporte", "valor": "horas_respuesta", "agregacion": "AVG", "formato": "numero", "decimales": 1, "nueva_fila": true},
-        {"tipo": "contador", "dataset": "respuesta", "titulo": "% en plazo (EF-GRV, 30 h)", "descripcion": "Determinaciones EF-GRV reportadas en 30 horas o menos", "valor": "en_plazo", "agregacion": "AVG", "formato": "porcentaje", "decimales": 1},
-        {"tipo": "contador", "dataset": "actualidad", "titulo": "Horas del último reporte a la analítica", "descripcion": "Entre el último reporte del laboratorio y la última carga del pipeline", "valor": "horas_cierre_a_analitica", "agregacion": "MAX", "formato": "numero", "decimales": 1},
-        {"tipo": "barras", "dataset": "muestras_dia", "titulo": "Muestras recibidas por semana", "x": "semana", "y": "muestras_recibidas", "agregacion": "SUM", "serie": "cliente_nombre", "etiquetas": {"semana": "Semana", "muestras_recibidas": "Muestras recibidas", "cliente_nombre": "Cliente"}, "nueva_fila": true},
-        {"tipo": "barras", "dataset": "muestras_dia", "titulo": "Determinaciones reportadas por semana", "x": "semana", "y": "determinaciones_reportadas", "agregacion": "SUM", "serie": "cliente_nombre", "etiquetas": {"semana": "Semana", "determinaciones_reportadas": "Reportadas", "cliente_nombre": "Cliente"}},
-        {"tipo": "lineas", "dataset": "respuesta", "titulo": "% en plazo por semana (EF-GRV)", "x": "semana", "y": "en_plazo", "agregacion": "AVG", "formato": "porcentaje", "etiquetas": {"semana": "Semana", "en_plazo": "% en plazo"}, "nueva_fila": true},
-        {"tipo": "barras", "dataset": "respuesta", "titulo": "Horas de respuesta promedio por método", "x": "metodo_codigo", "y": "horas_respuesta", "agregacion": "AVG", "etiquetas": {"metodo_codigo": "Método", "horas_respuesta": "Horas (promedio)"}}
+        {
+          "tipo": "texto",
+          "texto": "# Laboratorio · Vista de gerencia\nElige una **fecha de corte**: las tarjetas y los gráficos muestran el mes que termina ese día, día por día. El tiempo de respuesta va de la recepción de la remisión al reporte, en horas corridas, y se ubica en el día de recepción (preguntas PRE-1, PRE-2 y PRE-8)."
+        },
+        {
+          "tipo": "filtro_parametro_fecha",
+          "titulo": "Fecha de corte (se muestra el mes anterior)",
+          "parametro": "fecha_corte",
+          "datasets": [
+            "g_muestra",
+            "g_remision",
+            "g_dia",
+            "g_flujo"
+          ]
+        },
+        {
+          "tipo": "filtro_seleccion",
+          "titulo": "Cliente",
+          "columna": "cliente_nombre",
+          "datasets": [
+            "g_muestra",
+            "g_remision",
+            "g_dia",
+            "g_flujo"
+          ]
+        },
+        {
+          "tipo": "filtro_seleccion",
+          "titulo": "Método",
+          "columna": "metodo_codigo",
+          "datasets": [
+            "g_muestra"
+          ]
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_muestra",
+          "titulo": "% EF-GRV en plazo, por muestra (meta 90 %)",
+          "descripcion": "Determinaciones EF-GRV reportadas en 30 horas o menos / reportadas",
+          "valor": "en_plazo",
+          "agregacion": "AVG",
+          "formato": "porcentaje",
+          "decimales": 1,
+          "nueva_fila": true
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_muestra",
+          "titulo": "Horas de respuesta por muestra (mediana)",
+          "descripcion": "De la recepción de la remisión al reporte de cada determinación",
+          "valor": "horas_respuesta",
+          "agregacion": "MEDIAN",
+          "formato": "numero",
+          "decimales": 1
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_remision",
+          "titulo": "Horas a la primera entrega, por remisión (promedio)",
+          "descripcion": "De la recepción al primer reporte de la remisión; todas las remisiones pesan igual",
+          "valor": "horas_primera_entrega",
+          "agregacion": "AVG",
+          "formato": "numero",
+          "decimales": 1
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_remision",
+          "titulo": "% de remisiones con primera entrega en 30 h",
+          "valor": "primera_en_plazo",
+          "agregacion": "AVG",
+          "formato": "porcentaje",
+          "decimales": 1,
+          "nueva_fila": true
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_dia",
+          "titulo": "Muestras recibidas",
+          "valor": "muestras_recibidas",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "contador",
+          "dataset": "g_dia",
+          "titulo": "Determinaciones reportadas",
+          "descripcion": "Estado Cumple o Repetición, sin controles internos",
+          "valor": "determinaciones_reportadas",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "lineas",
+          "dataset": "g_muestra",
+          "titulo": "% EF-GRV en plazo por día de recepción",
+          "x": "fecha",
+          "y": "en_plazo",
+          "agregacion": "AVG",
+          "formato": "porcentaje",
+          "etiquetas": {
+            "fecha": "Día de recepción",
+            "en_plazo": "% en plazo"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "lineas",
+          "dataset": "g_muestra",
+          "titulo": "Horas de respuesta por muestra (mediana) por día de recepción",
+          "x": "fecha",
+          "y": "horas_respuesta",
+          "agregacion": "MEDIAN",
+          "serie": "metodo_codigo",
+          "etiquetas": {
+            "fecha": "Día de recepción",
+            "horas_respuesta": "Horas (mediana)",
+            "metodo_codigo": "Método"
+          }
+        },
+        {
+          "tipo": "lineas",
+          "dataset": "g_flujo",
+          "titulo": "Recibidas, analizadas y reportadas por día",
+          "descripcion": "Recibidas: muestras, en su día de recepción. Analizadas y reportadas: determinaciones, en su día de reporte",
+          "x": "fecha",
+          "y": "cantidad",
+          "agregacion": "SUM",
+          "serie": "medida",
+          "ancho": 6,
+          "etiquetas": {
+            "fecha": "Día",
+            "cantidad": "Cantidad",
+            "medida": "Medida"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "barras",
+          "dataset": "g_muestra",
+          "titulo": "% EF-GRV en plazo por cliente",
+          "x": "cliente_nombre",
+          "y": "en_plazo",
+          "agregacion": "AVG",
+          "formato": "porcentaje",
+          "etiquetas": {
+            "cliente_nombre": "Cliente",
+            "en_plazo": "% en plazo"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "lineas",
+          "dataset": "g_remision",
+          "titulo": "Horas a la primera entrega por remisión (promedio) por día de recepción",
+          "x": "fecha",
+          "y": "horas_primera_entrega",
+          "agregacion": "AVG",
+          "etiquetas": {
+            "fecha": "Día de recepción",
+            "horas_primera_entrega": "Horas (promedio)"
+          }
+        },
+        {
+          "tipo": "contador",
+          "dataset": "pendientes",
+          "titulo": "Remisiones pendientes hoy",
+          "descripcion": "Recibidas sin ninguna determinación reportada. No depende de la fecha de corte",
+          "valor": "remision_id",
+          "agregacion": "COUNT",
+          "nueva_fila": true
+        },
+        {
+          "tipo": "contador",
+          "dataset": "actualidad",
+          "titulo": "Horas del último reporte a la analítica",
+          "descripcion": "Entre el último reporte del laboratorio y la última carga del pipeline",
+          "valor": "horas_cierre_a_analitica",
+          "agregacion": "MAX",
+          "formato": "numero",
+          "decimales": 1
+        }
       ]
     },
     {
       "titulo": "Operativo",
       "widgets": [
-        {"tipo": "texto", "texto": "# Laboratorio · Vista operativa\nQué se analizó, por método y tipo de muestra, y qué remisiones siguen sin reporte (preguntas PRE-1 y PRE-4)."},
-        {"tipo": "filtro_fecha", "titulo": "Rango de fechas", "columna": "fecha", "datasets": ["analisis"]},
-        {"tipo": "filtro_seleccion", "titulo": "Cliente", "columna": "cliente_nombre", "datasets": ["analisis", "pendientes"]},
-        {"tipo": "filtro_seleccion", "titulo": "Método", "columna": "metodo_codigo", "datasets": ["analisis"]},
-        {"tipo": "contador", "dataset": "analisis", "titulo": "Determinaciones", "descripcion": "Incluye muestras y controles", "valor": "determinaciones", "agregacion": "SUM", "nueva_fila": true},
-        {"tipo": "contador", "dataset": "analisis", "titulo": "Reportadas", "valor": "reportadas", "agregacion": "SUM"},
-        {"tipo": "contador", "dataset": "analisis", "titulo": "Sin reporte", "descripcion": "Controles internos, no cumple y sin estado", "valor": "sin_reporte", "agregacion": "SUM"},
-        {"tipo": "barras", "dataset": "analisis", "titulo": "Determinaciones por semana y método", "x": "semana", "y": "determinaciones", "agregacion": "SUM", "serie": "metodo_codigo", "etiquetas": {"semana": "Semana", "determinaciones": "Determinaciones", "metodo_codigo": "Método"}, "nueva_fila": true},
-        {"tipo": "barras", "dataset": "analisis", "titulo": "Determinaciones por clase", "descripcion": "Muestra, blanco, estándar o duplicado", "x": "clase_control", "y": "determinaciones", "agregacion": "SUM", "etiquetas": {"clase_control": "Clase", "determinaciones": "Determinaciones"}},
-        {"tipo": "barras", "dataset": "analisis", "titulo": "Determinaciones por tipo de muestra", "x": "tipo_muestra", "y": "determinaciones", "agregacion": "SUM", "etiquetas": {"tipo_muestra": "Tipo de muestra", "determinaciones": "Determinaciones"}, "nueva_fila": true},
-        {"tipo": "barras", "dataset": "analisis", "titulo": "Determinaciones por cliente", "x": "cliente_nombre", "y": "determinaciones", "agregacion": "SUM", "etiquetas": {"cliente_nombre": "Cliente", "determinaciones": "Determinaciones"}},
-        {"tipo": "tabla", "dataset": "pendientes", "titulo": "Remisiones pendientes (recibidas sin ninguna determinación reportada)", "columnas": ["remision_id", "cliente_nombre", "fecha_recepcion", "tipo_remision", "muestras_recibidas", "dias_antiguedad"], "etiquetas": {"remision_id": "Remisión", "cliente_nombre": "Cliente", "fecha_recepcion": "Recepción", "tipo_remision": "Tipo", "muestras_recibidas": "Muestras", "dias_antiguedad": "Días de antigüedad"}, "nueva_fila": true}
+        {
+          "tipo": "texto",
+          "texto": "# Laboratorio · Vista operativa\nQué se analizó, por método y tipo de muestra, y qué remisiones siguen sin reporte (preguntas PRE-1 y PRE-4)."
+        },
+        {
+          "tipo": "filtro_fecha",
+          "titulo": "Rango de fechas",
+          "columna": "fecha",
+          "datasets": [
+            "analisis"
+          ]
+        },
+        {
+          "tipo": "filtro_seleccion",
+          "titulo": "Cliente",
+          "columna": "cliente_nombre",
+          "datasets": [
+            "analisis",
+            "pendientes"
+          ]
+        },
+        {
+          "tipo": "filtro_seleccion",
+          "titulo": "Método",
+          "columna": "metodo_codigo",
+          "datasets": [
+            "analisis"
+          ]
+        },
+        {
+          "tipo": "contador",
+          "dataset": "analisis",
+          "titulo": "Determinaciones",
+          "descripcion": "Incluye muestras y controles",
+          "valor": "determinaciones",
+          "agregacion": "SUM",
+          "nueva_fila": true
+        },
+        {
+          "tipo": "contador",
+          "dataset": "analisis",
+          "titulo": "Reportadas",
+          "valor": "reportadas",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "contador",
+          "dataset": "analisis",
+          "titulo": "Sin reporte",
+          "descripcion": "Controles internos, no cumple y sin estado",
+          "valor": "sin_reporte",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "barras",
+          "dataset": "analisis",
+          "titulo": "Determinaciones por semana y método",
+          "x": "semana",
+          "y": "determinaciones",
+          "agregacion": "SUM",
+          "serie": "metodo_codigo",
+          "etiquetas": {
+            "semana": "Semana",
+            "determinaciones": "Determinaciones",
+            "metodo_codigo": "Método"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "barras",
+          "dataset": "analisis",
+          "titulo": "Determinaciones por clase",
+          "descripcion": "Muestra, blanco, estándar o duplicado",
+          "x": "clase_control",
+          "y": "determinaciones",
+          "agregacion": "SUM",
+          "etiquetas": {
+            "clase_control": "Clase",
+            "determinaciones": "Determinaciones"
+          }
+        },
+        {
+          "tipo": "barras",
+          "dataset": "analisis",
+          "titulo": "Determinaciones por tipo de muestra",
+          "x": "tipo_muestra",
+          "y": "determinaciones",
+          "agregacion": "SUM",
+          "etiquetas": {
+            "tipo_muestra": "Tipo de muestra",
+            "determinaciones": "Determinaciones"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "barras",
+          "dataset": "analisis",
+          "titulo": "Determinaciones por cliente",
+          "x": "cliente_nombre",
+          "y": "determinaciones",
+          "agregacion": "SUM",
+          "etiquetas": {
+            "cliente_nombre": "Cliente",
+            "determinaciones": "Determinaciones"
+          }
+        },
+        {
+          "tipo": "tabla",
+          "dataset": "pendientes",
+          "titulo": "Remisiones pendientes (recibidas sin ninguna determinación reportada)",
+          "columnas": [
+            "remision_id",
+            "cliente_nombre",
+            "fecha_recepcion",
+            "tipo_remision",
+            "muestras_recibidas",
+            "dias_antiguedad"
+          ],
+          "etiquetas": {
+            "remision_id": "Remisión",
+            "cliente_nombre": "Cliente",
+            "fecha_recepcion": "Recepción",
+            "tipo_remision": "Tipo",
+            "muestras_recibidas": "Muestras",
+            "dias_antiguedad": "Días de antigüedad"
+          },
+          "nueva_fila": true
+        }
       ]
     },
     {
       "titulo": "Control de calidad",
       "widgets": [
-        {"tipo": "texto", "texto": "# Laboratorio · Control de calidad analítico\nBlancos (menor que 0,3 g/t), estándares (dentro de ±3 desviaciones del valor de referencia vigente) y duplicados (Thompson-Howarth), por semana (pregunta PRE-10)."},
-        {"tipo": "filtro_fecha", "titulo": "Rango de semanas", "columna": "fecha", "datasets": ["controles_semana", "controles_evaluados"]},
-        {"tipo": "filtro_seleccion", "titulo": "Clase de control", "columna": "clase_control", "datasets": ["controles_semana", "controles_evaluados"]},
-        {"tipo": "filtro_seleccion", "titulo": "Origen", "columna": "origen_control", "datasets": ["controles_semana", "controles_evaluados"]},
-        {"tipo": "contador", "dataset": "controles_semana", "titulo": "Controles", "valor": "controles", "agregacion": "SUM", "nueva_fila": true},
-        {"tipo": "contador", "dataset": "controles_evaluados", "titulo": "% que cumple", "descripcion": "Sobre los controles evaluados", "valor": "cumple", "agregacion": "AVG", "formato": "porcentaje", "decimales": 1},
-        {"tipo": "contador", "dataset": "controles_semana", "titulo": "Sin evaluar", "descripcion": "Retalla, sin par, sin estándar en el catálogo o sin tenor", "valor": "sin_evaluar", "agregacion": "SUM"},
-        {"tipo": "lineas", "dataset": "controles_evaluados", "titulo": "% de controles que cumplen por semana", "x": "fecha", "y": "cumple", "agregacion": "AVG", "serie": "clase_control", "formato": "porcentaje", "ancho": 6, "etiquetas": {"fecha": "Semana (lunes)", "cumple": "% que cumple", "clase_control": "Clase"}, "nueva_fila": true},
-        {"tipo": "barras", "dataset": "controles_semana", "titulo": "Controles por semana", "x": "fecha", "y": "controles", "agregacion": "SUM", "serie": "clase_control", "etiquetas": {"fecha": "Semana (lunes)", "controles": "Controles", "clase_control": "Clase"}, "nueva_fila": true},
-        {"tipo": "barras", "dataset": "controles_semana", "titulo": "Controles sin evaluar por clase", "x": "clase_control", "y": "sin_evaluar", "agregacion": "SUM", "serie": "metodo_codigo", "etiquetas": {"clase_control": "Clase", "sin_evaluar": "Sin evaluar", "metodo_codigo": "Método"}}
+        {
+          "tipo": "texto",
+          "texto": "# Laboratorio · Control de calidad analítico\nBlancos (menor que 0,3 g/t), estándares (dentro de ±3 desviaciones del valor de referencia vigente) y duplicados (Thompson-Howarth), por semana (pregunta PRE-10)."
+        },
+        {
+          "tipo": "filtro_fecha",
+          "titulo": "Rango de semanas",
+          "columna": "fecha",
+          "datasets": [
+            "controles_semana",
+            "controles_evaluados"
+          ]
+        },
+        {
+          "tipo": "filtro_seleccion",
+          "titulo": "Clase de control",
+          "columna": "clase_control",
+          "datasets": [
+            "controles_semana",
+            "controles_evaluados"
+          ]
+        },
+        {
+          "tipo": "filtro_seleccion",
+          "titulo": "Origen",
+          "columna": "origen_control",
+          "datasets": [
+            "controles_semana",
+            "controles_evaluados"
+          ]
+        },
+        {
+          "tipo": "contador",
+          "dataset": "controles_semana",
+          "titulo": "Controles",
+          "valor": "controles",
+          "agregacion": "SUM",
+          "nueva_fila": true
+        },
+        {
+          "tipo": "contador",
+          "dataset": "controles_evaluados",
+          "titulo": "% que cumple",
+          "descripcion": "Sobre los controles evaluados",
+          "valor": "cumple",
+          "agregacion": "AVG",
+          "formato": "porcentaje",
+          "decimales": 1
+        },
+        {
+          "tipo": "contador",
+          "dataset": "controles_semana",
+          "titulo": "Sin evaluar",
+          "descripcion": "Retalla, sin par, sin estándar en el catálogo o sin tenor",
+          "valor": "sin_evaluar",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "lineas",
+          "dataset": "controles_evaluados",
+          "titulo": "% de controles que cumplen por semana",
+          "x": "fecha",
+          "y": "cumple",
+          "agregacion": "AVG",
+          "serie": "clase_control",
+          "formato": "porcentaje",
+          "ancho": 6,
+          "etiquetas": {
+            "fecha": "Semana (lunes)",
+            "cumple": "% que cumple",
+            "clase_control": "Clase"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "barras",
+          "dataset": "controles_semana",
+          "titulo": "Controles por semana",
+          "x": "fecha",
+          "y": "controles",
+          "agregacion": "SUM",
+          "serie": "clase_control",
+          "etiquetas": {
+            "fecha": "Semana (lunes)",
+            "controles": "Controles",
+            "clase_control": "Clase"
+          },
+          "nueva_fila": true
+        },
+        {
+          "tipo": "barras",
+          "dataset": "controles_semana",
+          "titulo": "Controles sin evaluar por clase",
+          "x": "clase_control",
+          "y": "sin_evaluar",
+          "agregacion": "SUM",
+          "serie": "metodo_codigo",
+          "etiquetas": {
+            "clase_control": "Clase",
+            "sin_evaluar": "Sin evaluar",
+            "metodo_codigo": "Método"
+          }
+        }
       ]
     },
     {
       "titulo": "Calidad de datos",
       "widgets": [
-        {"tipo": "texto", "texto": "# Calidad de datos del pipeline\nResultado de las validaciones de la última ejecución. Una regla de severidad ERROR detiene el pipeline; una de AVISO marca los registros y sigue."},
-        {"tipo": "contador", "dataset": "calidad", "titulo": "Reglas evaluadas", "valor": "regla_id", "agregacion": "COUNT", "nueva_fila": true},
-        {"tipo": "contador", "dataset": "calidad", "titulo": "Reglas que cumplen", "valor": "cumple", "agregacion": "SUM"},
-        {"tipo": "contador", "dataset": "calidad", "titulo": "Filas que incumplen", "valor": "filas_incumplen", "agregacion": "SUM"},
-        {"tipo": "tabla", "dataset": "calidad", "titulo": "Reglas de calidad", "columnas": ["regla_id", "capa", "tabla", "tipo", "severidad", "descripcion", "filas_evaluadas", "filas_incumplen", "accion"], "etiquetas": {"regla_id": "Regla", "capa": "Capa", "tabla": "Tabla", "tipo": "Tipo", "severidad": "Severidad", "descripcion": "Qué se espera", "filas_evaluadas": "Filas evaluadas", "filas_incumplen": "Filas que incumplen", "accion": "Acción"}, "nueva_fila": true}
+        {
+          "tipo": "texto",
+          "texto": "# Calidad de datos del pipeline\nResultado de las validaciones de la última ejecución. Una regla de severidad ERROR detiene el pipeline; una de AVISO marca los registros y sigue."
+        },
+        {
+          "tipo": "contador",
+          "dataset": "calidad",
+          "titulo": "Reglas evaluadas",
+          "valor": "regla_id",
+          "agregacion": "COUNT",
+          "nueva_fila": true
+        },
+        {
+          "tipo": "contador",
+          "dataset": "calidad",
+          "titulo": "Reglas que cumplen",
+          "valor": "cumple",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "contador",
+          "dataset": "calidad",
+          "titulo": "Filas que incumplen",
+          "valor": "filas_incumplen",
+          "agregacion": "SUM"
+        },
+        {
+          "tipo": "tabla",
+          "dataset": "calidad",
+          "titulo": "Reglas de calidad",
+          "columnas": [
+            "regla_id",
+            "capa",
+            "tabla",
+            "tipo",
+            "severidad",
+            "descripcion",
+            "filas_evaluadas",
+            "filas_incumplen",
+            "accion"
+          ],
+          "etiquetas": {
+            "regla_id": "Regla",
+            "capa": "Capa",
+            "tabla": "Tabla",
+            "tipo": "Tipo",
+            "severidad": "Severidad",
+            "descripcion": "Qué se espera",
+            "filas_evaluadas": "Filas evaluadas",
+            "filas_incumplen": "Filas que incumplen",
+            "accion": "Acción"
+          },
+          "nueva_fila": true
+        }
       ]
     }
   ]

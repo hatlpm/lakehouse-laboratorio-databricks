@@ -14,10 +14,11 @@ ax.axis("off")
 GRIS = "#333333"
 
 
-def caja(x, y, w, h, titulo, lineas, color, tam=9):
+def caja(x, y, w, h, titulo, lineas, color, tam=9, tam_titulo=12):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.12",
                                 fc=color, ec=GRIS, lw=1.5))
-    ax.text(x + w / 2, y + h - 0.22, titulo, ha="center", va="top", fontsize=12, fontweight="bold")
+    ax.text(x + w / 2, y + h - 0.22, titulo, ha="center", va="top", fontsize=tam_titulo,
+            fontweight="bold")
     ax.text(x + w / 2, y + h - 0.72, "\n".join(lineas), ha="center", va="top", fontsize=tam,
             linespacing=1.45)
 
@@ -45,13 +46,16 @@ ax.text(3.6, 8.05, "DATABRICKS FREE EDITION (AWS) · Unity Catalog · Delta Lake
         ha="left", va="center", fontsize=11, fontweight="bold", color="#C4281A")
 
 Y, H = 4.55, 2.95
-caja(0.25, Y, 2.6, H, "ORIGEN", ["Libros de Excel", "del laboratorio", "", "Recepción",
-                                 "Resultados (2 libros)", "Catálogo de estándares",
-                                 "Constantes de duplicados"], "#E8F1FA")
-caja(3.65, Y, 2.05, H, "LANDING", ["Volume de", "Unity Catalog", "", "Los archivos", "tal cual llegan"],
-     "#FFFFFF")
-caja(6.1, Y, 2.05, H, "BRONZE", ["Una tabla por hoja", "Todo en texto", "", "+ metadata", "de ingesta"],
-     "#E3B683")
+caja(0.25, Y, 2.6, H, "ORIGEN · 5 libros de Excel",
+     ["Captura_Remisiones.xlsx", "(hojas Remisiones, Muestras", "y Muestras_digital)",
+      "BD ordenes · libro activo (.xlsm)", "BD ordenes · libro anterior (.xlsm)",
+      "Gráfico de control 2026 (INV_STD)", "Duplicados laboratorio 2026",
+      "(DU Internos: constantes)", "", "Se suben con: databricks fs cp"],
+     "#E8F1FA", tam=7, tam_titulo=9.5)
+caja(3.65, Y, 2.05, H, "LANDING", ["Volume de", "Unity Catalog", "(almacenamiento", "administrado)", "",
+                                   "Los 5 libros", "tal cual llegan"], "#FFFFFF")
+caja(6.1, Y, 2.05, H, "BRONZE", ["7 tablas: una por hoja", "read_files (excel)", "Todo en texto", "",
+                                 "+ metadata", "de ingesta"], "#E3B683", tam=8.5)
 caja(8.55, Y, 2.05, H, "SILVER", ["Tipos y nulos", "Duplicados", "Reglas de negocio", "con código (RS)",
                                   "", "Nada se borra"], "#D5D8DC")
 caja(11.0, Y, 2.3, H, "GOLD", ["fact_determinacion", "fact_remision", "dim_fecha · dim_cliente",
@@ -61,7 +65,7 @@ caja(13.7, Y, 1.85, H, "DASHBOARD", ["AI/BI", "", "Gerencia", "Operativo", "Cont
      "#D9EAD3")
 
 YM = Y + H / 2
-flecha(2.87, YM, 3.63, YM, "CLI")
+flecha(2.87, YM, 3.63, YM)
 flecha(5.72, YM, 6.08, YM)
 flecha(8.17, YM, 8.53, YM)
 flecha(10.62, YM, 10.98, YM)

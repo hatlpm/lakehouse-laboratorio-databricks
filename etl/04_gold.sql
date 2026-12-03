@@ -4,10 +4,10 @@
 -- MAGIC | | |
 -- MAGIC |---|---|
 -- MAGIC | Propósito | Dejar los datos de Silver en un modelo en estrella listo para el dashboard: dimensiones, dos tablas de hechos, una bitácora de ejecución y una vista por pregunta de negocio |
--- MAGIC | Entradas | `laboratorio.silver`: `determinaciones`, `remisiones`, `muestras_recibidas`, `parametros` · `laboratorio.gold.dim_estandar` (notebook 03, SCD tipo 2) |
+-- MAGIC | Entradas | `laboratorio.silver`: `determinaciones`, `remisiones`, `remisiones_bd_ordenes`, `muestras_recibidas`, `parametros` · `laboratorio.gold.dim_estandar` (notebook 03, SCD tipo 2) |
 -- MAGIC | Salidas | `laboratorio.gold`: `dim_fecha`, `dim_cliente`, `dim_metodo`, `dim_control`, `fact_remision`, `fact_determinacion`, `bitacora_pipeline` y 6 vistas `v_pre*` |
 -- MAGIC | Forma de carga | Carga completa (`CREATE OR REPLACE`). La bitácora es la excepción: agrega una fila por ejecución |
--- MAGIC | Reglas | RG04 cliente · RG05 horas de respuesta · RG06 en plazo · RG07 blanco · RG08 estándar · RG09 duplicado · RG10 retalla · RG11 semana de lunes a domingo · RG12 pendiente · RG13 fecha de una analizada |
+-- MAGIC | Reglas | RG04 cliente · RG05 horas de respuesta · RG06 en plazo · RG07 blanco · RG08 estándar · RG09 duplicado · RG10 retalla · RG11 semana de lunes a domingo · RG12 pendiente · RG13 fecha de una analizada · RG14 origen de la fecha de recepción |
 -- MAGIC | Optimización | `fact_determinacion` con liquid clustering por (`fecha_reporte_sk`, `cliente_sk`), `OPTIMIZE` y estadísticas con `ANALYZE TABLE` |
 -- MAGIC | Claves | Al final: PK y FK informativas de Unity Catalog (documentan el modelo; Databricks no las valida al escribir). `CREATE OR REPLACE` las borra, por eso se agregan en cada ejecución |
 -- MAGIC | Fundamento | Guía, componentes 3 y 7 · sección 7.4 y 7.5 del diseño aprobado · modelo dimensional del curso (`dim_`/`fact_`) |
@@ -34,14 +34,18 @@ FROM dias
 
 -- COMMAND ----------
 
--- Dimensión cliente · unión de recepción y hojas de trabajo, con nombre normalizado
+-- Dimensión cliente · solo los nombres que algún hecho usa (RG04), con nombre normalizado
+-- Orden de confianza: libro de recepción, remisión reconstruida de BD ordenes (RS11) y, sin remisión, la fila.
+-- Así una variante mal escrita en una fila no crea un cliente si su remisión ya tiene el nombre correcto.
 -- La clave sale de row_number() por nombre: es estable entre ejecuciones mientras no entren clientes nuevos.
 -- Un cliente nuevo puede correr las claves de los que van después; por eso los hechos se recargan completos.
 CREATE OR REPLACE TABLE laboratorio.gold.dim_cliente AS
 WITH nombres AS (
   SELECT cliente AS nombre FROM laboratorio.silver.remisiones
   UNION
-  SELECT cliente_hoja FROM laboratorio.silver.determinaciones
+  SELECT cliente FROM laboratorio.silver.remisiones_bd_ordenes
+  UNION
+  SELECT cliente_hoja FROM laboratorio.silver.determinaciones WHERE remision_id IS NULL
 ),
 normalizados AS (
   SELECT DISTINCT regexp_replace(upper(trim(nombre)), ' +', ' ') AS cliente_nombre
@@ -82,7 +86,15 @@ FROM controles
 
 -- Hechos de remisión · una fila por remisión recibida (RG12: pendiente es lo recibido sin reporte)
 CREATE OR REPLACE TABLE laboratorio.gold.fact_remision AS
-WITH recibidas AS (  -- una remisión con muestras físicas y digitales queda como 'fisica' (max del texto)
+WITH remisiones AS (  -- RG14: la recepción sale del libro de recepción; si la remisión no está ahí, de BD ordenes (RS11)
+  SELECT remision_id, fecha_recepcion, cliente, 'libro de recepción' AS origen_recepcion,
+         CAST(NULL AS BIGINT) AS muestras_en_bd_ordenes
+  FROM laboratorio.silver.remisiones
+  UNION ALL
+  SELECT remision_id, fecha_recepcion, cliente, 'BD ordenes', muestras_en_bd_ordenes
+  FROM laboratorio.silver.remisiones_bd_ordenes
+),
+recibidas AS (  -- una remisión con muestras físicas y digitales queda como 'fisica' (max del texto)
   SELECT remision_id, count(*) AS muestras_recibidas, max(tipo_remision) AS tipo_remision
   FROM laboratorio.silver.muestras_recibidas
   GROUP BY remision_id
@@ -98,21 +110,22 @@ analisis AS (
   GROUP BY remision_id
 ),
 unido AS (  -- RG05: horas corridas sin redondeo; una diferencia negativa queda nula
-  SELECT r.remision_id, r.fecha_recepcion, r.cliente,
-         coalesce(m.tipo_remision, 'sin muestras')           AS tipo_remision,
-         coalesce(m.muestras_recibidas, 0)                   AS muestras_recibidas,
+  SELECT r.remision_id, r.fecha_recepcion, r.cliente, r.origen_recepcion,
+         coalesce(m.tipo_remision, CASE WHEN r.origen_recepcion = 'BD ordenes' THEN 'sin libro de recepción'
+                                        ELSE 'sin muestras' END) AS tipo_remision,
+         coalesce(m.muestras_recibidas, r.muestras_en_bd_ordenes, 0) AS muestras_recibidas,
          coalesce(a.determinaciones, 0)                      AS determinaciones,
          coalesce(a.determinaciones_reportadas, 0)           AS determinaciones_reportadas,
          a.fecha_primer_reporte, a.fecha_ultimo_reporte,
          (unix_micros(a.fecha_primer_reporte) - unix_micros(r.fecha_recepcion)) / 3.6e9 AS horas_primera,
          (unix_micros(a.fecha_ultimo_reporte) - unix_micros(r.fecha_recepcion)) / 3.6e9 AS horas_completa
-  FROM laboratorio.silver.remisiones r
+  FROM remisiones r
   LEFT JOIN recibidas m ON m.remision_id = r.remision_id
   LEFT JOIN analisis  a ON a.remision_id = r.remision_id
 )
 SELECT u.remision_id,
        CAST(date_format(u.fecha_recepcion, 'yyyyMMdd') AS INT) AS fecha_recepcion_sk,
-       u.fecha_recepcion,
+       u.fecha_recepcion, u.origen_recepcion,
        coalesce(c.cliente_sk, 0)                               AS cliente_sk,
        u.tipo_remision, u.muestras_recibidas, u.determinaciones, u.determinaciones_reportadas,
        u.fecha_primer_reporte, u.fecha_ultimo_reporte,
@@ -136,13 +149,17 @@ WITH parametros AS (
          max(CASE WHEN parametro = 'so_duplicados'      THEN valor END) AS so
   FROM laboratorio.silver.parametros
 ),
-base AS (  -- RG04: cliente de la remisión; si no está en recepción, el de la hoja; si no hay ninguno, 0
-  SELECT d.*, r.fecha_recepcion,
-         coalesce(cr.cliente_sk, ch.cliente_sk, 0) AS cliente_sk
+base AS (  -- RG04: cliente de la remisión (libro de recepción o BD ordenes); sin remisión, el de la fila; si no hay, 0
+  SELECT d.*,
+         coalesce(r.fecha_recepcion, rb.fecha_recepcion) AS fecha_recepcion,  -- RG14: libro de recepción o BD ordenes
+         coalesce(cr.cliente_sk, crb.cliente_sk, ch.cliente_sk, 0) AS cliente_sk
   FROM laboratorio.silver.determinaciones d
   LEFT JOIN laboratorio.silver.remisiones r ON r.remision_id = d.remision_id
+  LEFT JOIN laboratorio.silver.remisiones_bd_ordenes rb ON rb.remision_id = d.remision_id
   LEFT JOIN laboratorio.gold.dim_cliente cr
     ON cr.cliente_nombre = regexp_replace(upper(trim(r.cliente)), ' +', ' ')
+  LEFT JOIN laboratorio.gold.dim_cliente crb
+    ON crb.cliente_nombre = regexp_replace(upper(trim(rb.cliente)), ' +', ' ')
   LEFT JOIN laboratorio.gold.dim_cliente ch
     ON ch.cliente_nombre = regexp_replace(upper(trim(d.cliente_hoja)), ' +', ' ')
 ),
@@ -199,7 +216,7 @@ SELECT e.determinacion_id,
        CAST(date_format(e.fecha_reporte, 'yyyyMMdd') AS INT) AS fecha_reporte_sk,
        e.cliente_sk, dm.metodo_sk, dc.control_sk,
        e.estandar_sk, e.remision_id, e.hoja_trabajo_id, e.codigo_muestra, e.tipo_muestra,
-       e.estado_muestra, e.es_reanalisis, e.es_reportada, e.fecha_reporte, e.tenor_au_gton,
+       e.estado_muestra, e.es_reanalisis, e.es_reportada, e.fecha_recepcion, e.fecha_reporte, e.tenor_au_gton,
        e.horas_respuesta,
        CASE WHEN e.metodo = 'EF-GRV' AND e.horas_respuesta IS NOT NULL
             THEN e.horas_respuesta <= e.plazo_grv END        AS en_plazo,  -- RG06

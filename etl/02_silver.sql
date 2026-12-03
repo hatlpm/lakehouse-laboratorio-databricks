@@ -5,9 +5,9 @@
 -- MAGIC |---|---|
 -- MAGIC | Propósito | Pasar de las hojas de Excel (bronze) a tablas limpias, tipadas y con nombres de negocio, sin borrar registros |
 -- MAGIC | Entradas | `laboratorio.bronze`: `bd_ordenes_anterior`, `bd_ordenes_activo`, `remisiones`, `muestras_fisicas`, `muestras_digitales`, `estandares`, `constantes_duplicados` |
--- MAGIC | Salidas | 5 tablas en `laboratorio.silver`: `determinaciones`, `remisiones`, `muestras_recibidas`, `estandares`, `parametros` |
+-- MAGIC | Salidas | 6 tablas en `laboratorio.silver`: `determinaciones`, `remisiones`, `muestras_recibidas`, `estandares`, `parametros`, `remisiones_bd_ordenes` |
 -- MAGIC | Forma de carga | Carga completa (`CREATE OR REPLACE`). Ejecutar dos veces da el mismo resultado (idempotencia) |
--- MAGIC | Reglas | RS01 unión sin solape · RS02 método · RS03 tipo de control · RS04 clase y origen del control · RS05 tenor · RS06 vacíos · RS07 remisión y reanálisis · RS08 reportada · RS09 relleno de remisión · RS10 marcas de posición |
+-- MAGIC | Reglas | RS01 unión sin solape · RS02 método · RS03 tipo de control · RS04 clase y origen del control · RS05 tenor · RS06 vacíos · RS07 remisión y reanálisis · RS08 reportada · RS09 relleno de remisión · RS10 marcas de posición · RS11 recepción de las remisiones anteriores al libro de recepción |
 -- MAGIC | Principio | Ningún registro se borra (L31): limpiar es transformar y marcar. RS01 es la eliminación de duplicados de la guía |
 -- MAGIC | Metadata | Cada tabla conserva `_ingestion_timestamp` (bronze) y agrega `_silver_timestamp` |
 -- MAGIC | Fundamento | Guía, componente 2 · sección 7.2 a 7.4 del diseño aprobado |
@@ -173,3 +173,20 @@ FROM constantes WHERE etiqueta = 'so'
 )
 SELECT *, current_timestamp() AS _silver_timestamp
 FROM filas
+
+-- COMMAND ----------
+
+-- RS11 · Remisiones que no están en el libro de recepción (el libro existe desde el 2026-06-30)
+-- Su momento de recepción sale de la columna `Fecha` de BD ordenes (aquí `fecha_hoja`): es la fecha y hora
+-- en que la remisión se registró. Donde existen las dos fuentes coinciden (mediana de la diferencia: 0 horas).
+CREATE OR REPLACE TABLE laboratorio.silver.remisiones_bd_ordenes AS
+SELECT d.remision_id,
+       min(d.fecha_hoja)                                   AS fecha_recepcion,
+       mode(d.cliente_hoja)                                AS cliente,  -- el nombre más frecuente en sus filas
+       count(DISTINCT CASE WHEN d.clase_control = 'Muestra' THEN d.codigo_muestra END) AS muestras_en_bd_ordenes,
+       count(*)                                            AS determinaciones,
+       current_timestamp()                                 AS _silver_timestamp
+FROM laboratorio.silver.determinaciones AS d
+LEFT ANTI JOIN laboratorio.silver.remisiones AS r ON r.remision_id = d.remision_id
+WHERE d.remision_id IS NOT NULL AND d.fecha_hoja IS NOT NULL
+GROUP BY d.remision_id

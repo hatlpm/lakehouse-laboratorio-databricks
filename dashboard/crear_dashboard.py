@@ -39,6 +39,7 @@ TAMANO_DEFECTO = {  # (ancho, alto) en la rejilla de 6 columnas
     "tabla": (6, 6),
     "filtro_fecha": (2, 2),
     "filtro_seleccion": (2, 2),
+    "filtro_parametro_fecha": (2, 2),
 }
 AGREGACIONES = {"SUM", "AVG", "COUNT", "COUNT_DISTINCT", "MIN", "MAX", "MEDIAN"}
 TIPOS_FECHA = ("date", "timestamp")
@@ -122,6 +123,7 @@ class Constructor:
         self.wh = warehouse
         self.datasets = {}  # nombre -> sql
         self.columnas = {}  # nombre -> {col: tipo}
+        self.parametros = {}  # nombre -> {parametro: valor por defecto}
         self.pruebas = []   # (widget, sql de validación)
         self.errores = []
 
@@ -261,6 +263,24 @@ class Constructor:
     def w_filtro_fecha(self, nombre, w, pagina):
         return self.w_filtro(nombre, w, pagina, "filter-date-range-picker")
 
+    def w_filtro_parametro_fecha(self, nombre, w, pagina):
+        """Selector de una sola fecha ligado a un parámetro (:nombre) de uno o varios datasets."""
+        param = w["parametro"]
+        objetivo = w.get("datasets") or [d for d in pagina["_datasets"] if param in self.parametros.get(d, {})]
+        if not objetivo:
+            self.errores.append(f"{nombre}: ningún dataset de la página tiene el parámetro '{param}'")
+        queries, enc = [], []
+        for ds in objetivo:
+            if param not in self.parametros.get(ds, {}):
+                self.errores.append(f"{nombre}: el dataset '{ds}' no declara el parámetro '{param}'")
+            qn = id_seguro(f"parameter_{nombre}_{ds}_{param}")
+            queries.append({"name": qn, "query": {"datasetName": ds, "disaggregated": False,
+                                                  "parameters": [{"name": param, "keyword": param}]}})
+            enc.append({"parameterName": param, "queryName": qn})
+        return {"name": nombre, "queries": queries,
+                "spec": {"version": 2, "widgetType": "filter-date-picker", "encodings": {"fields": enc},
+                         "frame": frame(w)}}
+
     def w_filtro_seleccion(self, nombre, w, pagina):
         tipo = "filter-multi-select" if w.get("multiple", True) else "filter-single-select"
         return self.w_filtro(nombre, w, pagina, tipo)
@@ -271,9 +291,20 @@ class Constructor:
         ds_json = []
         for d in self.spec["datasets"]:
             sql = "".join(lineas_sql(d["sql"])).strip()
+            dataset = {"name": d["nombre"], "displayName": d.get("titulo", d["nombre"]),
+                       "queryLines": lineas_sql(d["sql"])}
+            # Parámetros de fecha (:nombre en el SQL). Para validar se reemplazan por su valor por defecto.
+            self.parametros[d["nombre"]] = {}
+            for prm in d.get("parametros", []):
+                valor = time.strftime("%Y-%m-%d") if prm.get("defecto", "hoy") == "hoy" else prm["defecto"]
+                self.parametros[d["nombre"]][prm["nombre"]] = valor
+                dataset.setdefault("parameters", []).append({
+                    "displayName": prm.get("titulo", prm["nombre"]), "keyword": prm["nombre"], "dataType": "DATE",
+                    "defaultSelection": {"values": {"dataType": "DATE",
+                                                    "values": [{"value": f"{valor}T00:00:00.000"}]}}})
+                sql = sql.replace(":" + prm["nombre"], f"DATE '{valor}'")
             self.datasets[d["nombre"]] = sql
-            ds_json.append({"name": d["nombre"], "displayName": d.get("titulo", d["nombre"]),
-                            "queryLines": lineas_sql(d["sql"])})
+            ds_json.append(dataset)
             if self.wh:
                 try:
                     self.columnas[d["nombre"]] = self.wh.columnas(sql)

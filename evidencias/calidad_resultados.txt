@@ -5,7 +5,7 @@ Solo conteos y porcentajes agregados; no contiene datos del laboratorio.
 ## Resumen de la última ejecución
 ejecutado_en              reglas  reglas_error  error_no_cumple  reglas_aviso  aviso_con_filas
 ------------------------  ------  ------------  ---------------  ------------  ---------------
-2026-12-03T18:13:10.673Z  50      26            0                24            15
+2026-12-03T20:51:55.622Z  50      26            0                24            15
 
 ## Resultado por regla
 regla_id  capa    tabla                  tipo        severidad  filas_evaluadas  filas_incumplen  pct_cumple  cumple  accion
@@ -21,9 +21,9 @@ DQ08      silver  determinaciones        unicidad    ERROR      30338           
 DQ09      silver  remisiones             unicidad    ERROR      958              0                100.0       true    Detiene el pipeline: una remisión repetida duplicaría el hecho y sus horas de respuesta
 DQ10      silver  determinaciones        unicidad    AVISO      30338            1896             93.75       false   Marcada clave_repetida (RS10); no se borra porque no se sabe cuál es la correcta; va a cuarentena
 DQ11      gold    fact_determinacion     unicidad    ERROR      30338            0                100.0       true    Detiene el pipeline: el hecho rompió su grano y contaría dos veces
-DQ12      gold    fact_remision          unicidad    ERROR      958              0                100.0       true    Detiene el pipeline: el hecho rompió su grano y contaría dos veces
+DQ12      gold    fact_remision          unicidad    ERROR      1601             0                100.0       true    Detiene el pipeline: el hecho rompió su grano y contaría dos veces
 DQ13      gold    dim_fecha              unicidad    ERROR      365              0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
-DQ14      gold    dim_cliente            unicidad    ERROR      7                0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
+DQ14      gold    dim_cliente            unicidad    ERROR      5                0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
 DQ15      gold    dim_metodo             unicidad    ERROR      4                0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
 DQ16      gold    dim_control            unicidad    ERROR      17               0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
 DQ17      gold    dim_estandar           unicidad    ERROR      24               0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
@@ -44,22 +44,22 @@ DQ31      silver  determinaciones        coherencia  AVISO      18156           
 DQ32      silver  muestras_recibidas     coherencia  AVISO      10381            3                99.97       false   La muestra se conserva pero no suma a ninguna remisión hasta corregir la recepción
 DQ33      silver  remisiones             coherencia  AVISO      958              11               98.85       false   La remisión se conserva y cuenta como recibida con 0 muestras
 DQ34      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: Gold perdió o duplicó determinaciones
-DQ35      gold    fact_remision          coherencia  ERROR      958              0                100.0       true    Detiene el pipeline: Gold perdió o duplicó remisiones
+DQ35      gold    fact_remision          coherencia  ERROR      1601             0                100.0       true    Detiene el pipeline: Gold perdió o duplicó remisiones
 DQ36      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
 DQ37      gold    fact_determinacion     coherencia  ERROR      29982            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
 DQ38      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
 DQ39      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
 DQ40      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
 DQ41      gold    fact_determinacion     coherencia  ERROR      1144             0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
-DQ42      gold    fact_remision          coherencia  ERROR      958              0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
-DQ43      gold    fact_remision          coherencia  ERROR      958              0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ42      gold    fact_remision          coherencia  ERROR      1601             0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ43      gold    fact_remision          coherencia  ERROR      1601             0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
 DQ44      gold    fact_determinacion     coherencia  AVISO      1066             4                99.62       false   Se conserva con control_evaluado = false (RG08): no entra en el % de controles; se revisa el catálogo de estándares
 DQ45      silver  determinaciones        rango       AVISO      30043            0                100.0       true    El valor se conserva; va a cuarentena para corregirlo en el origen
 DQ46      silver  determinaciones        rango       AVISO      29982            18               99.93       false   Las fechas se conservan; va a cuarentena para corregirlas en el origen
 DQ47      silver  determinaciones        rango       AVISO      17788            28               99.84       false   Las fechas se conservan; sus horas de respuesta salen negativas; va a cuarentena
 DQ48      gold    dim_estandar           rango       ERROR      24               0                100.0       true    Detiene el pipeline: la versión no se puede asignar a ninguna lectura
 DQ49      gold    dim_estandar           rango       ERROR      24               0                100.0       true    Detiene el pipeline: una lectura caería en dos versiones a la vez
-DQ50      gold    fact_determinacion     rango       AVISO      11256            0                100.0       true    Se conserva sin horas de respuesta; el origen está en las fechas y la fila está en cuarentena (DQ47)
+DQ50      gold    fact_determinacion     rango       AVISO      19906            0                100.0       true    Se conserva sin horas de respuesta; el origen está en las fechas y la fila está en cuarentena (DQ47)
 
 ## Cuarentena por motivo
 motivo                               filas

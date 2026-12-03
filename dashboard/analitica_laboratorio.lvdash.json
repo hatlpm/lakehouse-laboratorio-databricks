@@ -1,35 +1,11 @@
 {
   "datasets": [
     {
-      "name": "muestras_dia",
-      "displayName": "PRE-1 · Recibidas y reportadas por día y cliente",
-      "queryLines": [
-        "SELECT fecha, CAST(date_trunc('WEEK', fecha) AS DATE) AS semana, cliente_nombre,\n",
-        "       remisiones_recibidas, muestras_recibidas, determinaciones_analizadas, determinaciones_reportadas\n",
-        "FROM laboratorio.gold.v_pre1_muestras_dia\n"
-      ]
-    },
-    {
       "name": "pendientes",
       "displayName": "PRE-1 · Remisiones pendientes",
       "queryLines": [
         "SELECT fecha, remision_id, cliente_nombre, fecha_recepcion, tipo_remision, muestras_recibidas, dias_antiguedad\n",
         "FROM laboratorio.gold.v_pre1_pendientes\n"
-      ]
-    },
-    {
-      "name": "respuesta",
-      "displayName": "PRE-2 · Tiempo de respuesta por determinación reportada",
-      "queryLines": [
-        "SELECT CAST(f.fecha_reporte AS DATE) AS fecha,\n",
-        "       CAST(date_trunc('WEEK', f.fecha_reporte) AS DATE) AS semana,\n",
-        "       c.cliente_nombre, m.metodo_codigo,\n",
-        "       f.horas_respuesta,\n",
-        "       CAST(f.en_plazo AS INT) AS en_plazo\n",
-        "FROM laboratorio.gold.fact_determinacion f\n",
-        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk\n",
-        "JOIN laboratorio.gold.dim_metodo  m ON m.metodo_sk  = f.metodo_sk\n",
-        "WHERE f.horas_respuesta IS NOT NULL\n"
       ]
     },
     {
@@ -80,6 +56,122 @@
         "       accion, CAST(cumple AS INT) AS cumple\n",
         "FROM laboratorio.gold.v_calidad_ultima\n"
       ]
+    },
+    {
+      "name": "g_muestra",
+      "displayName": "Gerencia · tiempo de respuesta por muestra (mes hasta la fecha de corte)",
+      "queryLines": [
+        "SELECT CAST(f.fecha_recepcion AS DATE) AS fecha, c.cliente_nombre, m.metodo_codigo,\n",
+        "       f.horas_respuesta, CAST(f.en_plazo AS INT) AS en_plazo\n",
+        "FROM laboratorio.gold.fact_determinacion f\n",
+        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk\n",
+        "JOIN laboratorio.gold.dim_metodo  m ON m.metodo_sk  = f.metodo_sk\n",
+        "WHERE f.horas_respuesta IS NOT NULL\n",
+        "  AND CAST(f.fecha_recepcion AS DATE) BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Fecha de corte",
+          "keyword": "fecha_corte",
+          "dataType": "DATE",
+          "defaultSelection": {
+            "values": {
+              "dataType": "DATE",
+              "values": [
+                {
+                  "value": "2026-12-03T00:00:00.000"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "g_remision",
+      "displayName": "Gerencia · tiempo de respuesta por remisión (mes hasta la fecha de corte)",
+      "queryLines": [
+        "SELECT CAST(r.fecha_recepcion AS DATE) AS fecha, c.cliente_nombre, r.remision_id, r.muestras_recibidas,\n",
+        "       r.horas_primera_entrega, r.horas_entrega_completa,\n",
+        "       CAST(r.horas_primera_entrega  <= p.valor AS INT) AS primera_en_plazo,\n",
+        "       CAST(r.horas_entrega_completa <= p.valor AS INT) AS completa_en_plazo\n",
+        "FROM laboratorio.gold.fact_remision r\n",
+        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = r.cliente_sk\n",
+        "CROSS JOIN (SELECT valor FROM laboratorio.silver.parametros WHERE parametro = 'plazo_horas_ef_grv') p\n",
+        "WHERE CAST(r.fecha_recepcion AS DATE) BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Fecha de corte",
+          "keyword": "fecha_corte",
+          "dataType": "DATE",
+          "defaultSelection": {
+            "values": {
+              "dataType": "DATE",
+              "values": [
+                {
+                  "value": "2026-12-03T00:00:00.000"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "g_dia",
+      "displayName": "Gerencia · recibidas, analizadas y reportadas por día (mes hasta la fecha de corte)",
+      "queryLines": [
+        "SELECT fecha, cliente_nombre, remisiones_recibidas, muestras_recibidas, determinaciones_analizadas, determinaciones_reportadas\n",
+        "FROM laboratorio.gold.v_pre1_muestras_dia\n",
+        "WHERE fecha BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Fecha de corte",
+          "keyword": "fecha_corte",
+          "dataType": "DATE",
+          "defaultSelection": {
+            "values": {
+              "dataType": "DATE",
+              "values": [
+                {
+                  "value": "2026-12-03T00:00:00.000"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "g_flujo",
+      "displayName": "Gerencia · recibidas, analizadas y reportadas por día, una fila por medida",
+      "queryLines": [
+        "SELECT fecha, cliente_nombre,\n",
+        "       stack(3, '1 · Recibidas',  CAST(muestras_recibidas AS BIGINT),\n",
+        "                '2 · Analizadas', CAST(determinaciones_analizadas AS BIGINT),\n",
+        "                '3 · Reportadas', CAST(determinaciones_reportadas AS BIGINT)) AS (medida, cantidad)\n",
+        "FROM laboratorio.gold.v_pre1_muestras_dia\n",
+        "WHERE fecha BETWEEN add_months(:fecha_corte, -1) AND :fecha_corte\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Fecha de corte",
+          "keyword": "fecha_corte",
+          "dataType": "DATE",
+          "defaultSelection": {
+            "values": {
+              "dataType": "DATE",
+              "values": [
+                {
+                  "value": "2026-12-03T00:00:00.000"
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "pages": [
@@ -93,7 +185,7 @@
             "multilineTextboxSpec": {
               "lines": [
                 "# Laboratorio · Vista de gerencia\n",
-                "Cuánto entra, cuánto se reporta, en cuánto tiempo y qué tan al día están los datos (preguntas PRE-1, PRE-2 y PRE-8).\n"
+                "Elige una **fecha de corte**: las tarjetas y los gráficos muestran el mes que termina ese día, día por día. El tiempo de respuesta va de la recepción de la remisión al reporte, en horas corridas, y se ubica en el día de recepción (preguntas PRE-1, PRE-2 y PRE-8).\n"
               ]
             }
           },
@@ -106,55 +198,87 @@
         },
         {
           "widget": {
-            "name": "p1_w2_filtro_fecha",
+            "name": "p1_w2_filtro_parametro_fecha",
             "queries": [
               {
-                "name": "f_p1_w2_filtro_fecha_muestras_dia",
+                "name": "parameter_p1_w2_filtro_parametro_fecha_g_muestra_fecha_corte",
                 "query": {
-                  "datasetName": "muestras_dia",
-                  "fields": [
+                  "datasetName": "g_muestra",
+                  "disaggregated": false,
+                  "parameters": [
                     {
-                      "name": "fecha",
-                      "expression": "`fecha`"
+                      "name": "fecha_corte",
+                      "keyword": "fecha_corte"
                     }
-                  ],
-                  "disaggregated": false
+                  ]
                 }
               },
               {
-                "name": "f_p1_w2_filtro_fecha_respuesta",
+                "name": "parameter_p1_w2_filtro_parametro_fecha_g_remision_fecha_corte",
                 "query": {
-                  "datasetName": "respuesta",
-                  "fields": [
+                  "datasetName": "g_remision",
+                  "disaggregated": false,
+                  "parameters": [
                     {
-                      "name": "fecha",
-                      "expression": "`fecha`"
+                      "name": "fecha_corte",
+                      "keyword": "fecha_corte"
                     }
-                  ],
-                  "disaggregated": false
+                  ]
+                }
+              },
+              {
+                "name": "parameter_p1_w2_filtro_parametro_fecha_g_dia_fecha_corte",
+                "query": {
+                  "datasetName": "g_dia",
+                  "disaggregated": false,
+                  "parameters": [
+                    {
+                      "name": "fecha_corte",
+                      "keyword": "fecha_corte"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "parameter_p1_w2_filtro_parametro_fecha_g_flujo_fecha_corte",
+                "query": {
+                  "datasetName": "g_flujo",
+                  "disaggregated": false,
+                  "parameters": [
+                    {
+                      "name": "fecha_corte",
+                      "keyword": "fecha_corte"
+                    }
+                  ]
                 }
               }
             ],
             "spec": {
               "version": 2,
-              "widgetType": "filter-date-range-picker",
+              "widgetType": "filter-date-picker",
               "encodings": {
                 "fields": [
                   {
-                    "fieldName": "fecha",
-                    "displayName": "Rango de fechas",
-                    "queryName": "f_p1_w2_filtro_fecha_muestras_dia"
+                    "parameterName": "fecha_corte",
+                    "queryName": "parameter_p1_w2_filtro_parametro_fecha_g_muestra_fecha_corte"
                   },
                   {
-                    "fieldName": "fecha",
-                    "displayName": "Rango de fechas",
-                    "queryName": "f_p1_w2_filtro_fecha_respuesta"
+                    "parameterName": "fecha_corte",
+                    "queryName": "parameter_p1_w2_filtro_parametro_fecha_g_remision_fecha_corte"
+                  },
+                  {
+                    "parameterName": "fecha_corte",
+                    "queryName": "parameter_p1_w2_filtro_parametro_fecha_g_dia_fecha_corte"
+                  },
+                  {
+                    "parameterName": "fecha_corte",
+                    "queryName": "parameter_p1_w2_filtro_parametro_fecha_g_flujo_fecha_corte"
                   }
                 ]
               },
               "frame": {
                 "showTitle": true,
-                "title": "Rango de fechas"
+                "title": "Fecha de corte (se muestra el mes anterior)"
               }
             }
           },
@@ -170,9 +294,9 @@
             "name": "p1_w3_filtro_seleccion",
             "queries": [
               {
-                "name": "f_p1_w3_filtro_seleccion_muestras_dia",
+                "name": "f_p1_w3_filtro_seleccion_g_muestra",
                 "query": {
-                  "datasetName": "muestras_dia",
+                  "datasetName": "g_muestra",
                   "fields": [
                     {
                       "name": "cliente_nombre",
@@ -183,9 +307,9 @@
                 }
               },
               {
-                "name": "f_p1_w3_filtro_seleccion_respuesta",
+                "name": "f_p1_w3_filtro_seleccion_g_remision",
                 "query": {
-                  "datasetName": "respuesta",
+                  "datasetName": "g_remision",
                   "fields": [
                     {
                       "name": "cliente_nombre",
@@ -196,9 +320,22 @@
                 }
               },
               {
-                "name": "f_p1_w3_filtro_seleccion_pendientes",
+                "name": "f_p1_w3_filtro_seleccion_g_dia",
                 "query": {
-                  "datasetName": "pendientes",
+                  "datasetName": "g_dia",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p1_w3_filtro_seleccion_g_flujo",
+                "query": {
+                  "datasetName": "g_flujo",
                   "fields": [
                     {
                       "name": "cliente_nombre",
@@ -217,17 +354,22 @@
                   {
                     "fieldName": "cliente_nombre",
                     "displayName": "Cliente",
-                    "queryName": "f_p1_w3_filtro_seleccion_muestras_dia"
+                    "queryName": "f_p1_w3_filtro_seleccion_g_muestra"
                   },
                   {
                     "fieldName": "cliente_nombre",
                     "displayName": "Cliente",
-                    "queryName": "f_p1_w3_filtro_seleccion_respuesta"
+                    "queryName": "f_p1_w3_filtro_seleccion_g_remision"
                   },
                   {
                     "fieldName": "cliente_nombre",
                     "displayName": "Cliente",
-                    "queryName": "f_p1_w3_filtro_seleccion_pendientes"
+                    "queryName": "f_p1_w3_filtro_seleccion_g_dia"
+                  },
+                  {
+                    "fieldName": "cliente_nombre",
+                    "displayName": "Cliente",
+                    "queryName": "f_p1_w3_filtro_seleccion_g_flujo"
                   }
                 ]
               },
@@ -249,9 +391,9 @@
             "name": "p1_w4_filtro_seleccion",
             "queries": [
               {
-                "name": "f_p1_w4_filtro_seleccion_respuesta",
+                "name": "f_p1_w4_filtro_seleccion_g_muestra",
                 "query": {
-                  "datasetName": "respuesta",
+                  "datasetName": "g_muestra",
                   "fields": [
                     {
                       "name": "metodo_codigo",
@@ -270,7 +412,7 @@
                   {
                     "fieldName": "metodo_codigo",
                     "displayName": "Método",
-                    "queryName": "f_p1_w4_filtro_seleccion_respuesta"
+                    "queryName": "f_p1_w4_filtro_seleccion_g_muestra"
                   }
                 ]
               },
@@ -294,182 +436,7 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "muestras_dia",
-                  "fields": [
-                    {
-                      "name": "sum(muestras_recibidas)",
-                      "expression": "SUM(`muestras_recibidas`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "sum(muestras_recibidas)",
-                  "displayName": "muestras_recibidas"
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Muestras recibidas",
-                "showDescription": true,
-                "description": "Suma de muestras de las remisiones recibidas"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 3,
-            "width": 2,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w6_contador",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "muestras_dia",
-                  "fields": [
-                    {
-                      "name": "sum(determinaciones_reportadas)",
-                      "expression": "SUM(`determinaciones_reportadas`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "sum(determinaciones_reportadas)",
-                  "displayName": "determinaciones_reportadas"
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Determinaciones reportadas",
-                "showDescription": true,
-                "description": "Estado Cumple o Repetición, sin controles internos"
-              }
-            }
-          },
-          "position": {
-            "x": 2,
-            "y": 3,
-            "width": 2,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w7_contador",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "pendientes",
-                  "fields": [
-                    {
-                      "name": "count(remision_id)",
-                      "expression": "COUNT(`remision_id`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "count(remision_id)",
-                  "displayName": "remision_id"
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Remisiones pendientes",
-                "showDescription": true,
-                "description": "Recibidas sin ninguna determinación reportada"
-              }
-            }
-          },
-          "position": {
-            "x": 4,
-            "y": 3,
-            "width": 2,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w8_contador",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "respuesta",
-                  "fields": [
-                    {
-                      "name": "avg(horas_respuesta)",
-                      "expression": "AVG(`horas_respuesta`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "avg(horas_respuesta)",
-                  "displayName": "horas_respuesta",
-                  "format": {
-                    "type": "number-plain",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 1
-                    }
-                  }
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Horas de respuesta (promedio)",
-                "showDescription": true,
-                "description": "Horas corridas entre la recepción y el reporte"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 6,
-            "width": 2,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w9_contador",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "respuesta",
+                  "datasetName": "g_muestra",
                   "fields": [
                     {
                       "name": "avg(en_plazo)",
@@ -498,9 +465,194 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "% en plazo (EF-GRV, 30 h)",
+                "title": "% EF-GRV en plazo, por muestra (meta 90 %)",
                 "showDescription": true,
-                "description": "Determinaciones EF-GRV reportadas en 30 horas o menos"
+                "description": "Determinaciones EF-GRV reportadas en 30 horas o menos / reportadas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w6_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_muestra",
+                  "fields": [
+                    {
+                      "name": "median(horas_respuesta)",
+                      "expression": "MEDIAN(`horas_respuesta`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "median(horas_respuesta)",
+                  "displayName": "horas_respuesta",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horas de respuesta por muestra (mediana)",
+                "showDescription": true,
+                "description": "De la recepción de la remisión al reporte de cada determinación"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w7_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_remision",
+                  "fields": [
+                    {
+                      "name": "avg(horas_primera_entrega)",
+                      "expression": "AVG(`horas_primera_entrega`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(horas_primera_entrega)",
+                  "displayName": "horas_primera_entrega",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horas a la primera entrega, por remisión (promedio)",
+                "showDescription": true,
+                "description": "De la recepción al primer reporte de la remisión; todas las remisiones pesan igual"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w8_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_remision",
+                  "fields": [
+                    {
+                      "name": "avg(primera_en_plazo)",
+                      "expression": "AVG(`primera_en_plazo`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(primera_en_plazo)",
+                  "displayName": "primera_en_plazo",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% de remisiones con primera entrega en 30 h"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w9_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_dia",
+                  "fields": [
+                    {
+                      "name": "sum(muestras_recibidas)",
+                      "expression": "SUM(`muestras_recibidas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(muestras_recibidas)",
+                  "displayName": "muestras_recibidas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Muestras recibidas"
               }
             }
           },
@@ -514,6 +666,398 @@
         {
           "widget": {
             "name": "p1_w10_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_dia",
+                  "fields": [
+                    {
+                      "name": "sum(determinaciones_reportadas)",
+                      "expression": "SUM(`determinaciones_reportadas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(determinaciones_reportadas)",
+                  "displayName": "determinaciones_reportadas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones reportadas",
+                "showDescription": true,
+                "description": "Estado Cumple o Repetición, sin controles internos"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 6,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w11_lineas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_muestra",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "avg(en_plazo)",
+                      "expression": "AVG(`en_plazo`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "fecha",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Día de recepción"
+                },
+                "y": {
+                  "fieldName": "avg(en_plazo)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "% en plazo",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% EF-GRV en plazo por día de recepción"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w12_lineas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_muestra",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "median(horas_respuesta)",
+                      "expression": "MEDIAN(`horas_respuesta`)"
+                    },
+                    {
+                      "name": "metodo_codigo",
+                      "expression": "`metodo_codigo`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "fecha",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Día de recepción"
+                },
+                "y": {
+                  "fieldName": "median(horas_respuesta)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Horas (mediana)"
+                },
+                "color": {
+                  "fieldName": "metodo_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Método"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horas de respuesta por muestra (mediana) por día de recepción"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w13_lineas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_flujo",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "sum(cantidad)",
+                      "expression": "SUM(`cantidad`)"
+                    },
+                    {
+                      "name": "medida",
+                      "expression": "`medida`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "fecha",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Día"
+                },
+                "y": {
+                  "fieldName": "sum(cantidad)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Cantidad"
+                },
+                "color": {
+                  "fieldName": "medida",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Medida"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Recibidas, analizadas y reportadas por día",
+                "showDescription": true,
+                "description": "Recibidas: muestras, en su día de recepción. Analizadas y reportadas: determinaciones, en su día de reporte"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w14_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_muestra",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    },
+                    {
+                      "name": "avg(en_plazo)",
+                      "expression": "AVG(`en_plazo`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "cliente_nombre",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Cliente"
+                },
+                "y": {
+                  "fieldName": "avg(en_plazo)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "% en plazo",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% EF-GRV en plazo por cliente"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 21,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w15_lineas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "g_remision",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "avg(horas_primera_entrega)",
+                      "expression": "AVG(`horas_primera_entrega`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "fecha",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Día de recepción"
+                },
+                "y": {
+                  "fieldName": "avg(horas_primera_entrega)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Horas (promedio)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horas a la primera entrega por remisión (promedio) por día de recepción"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 21,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w16_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "pendientes",
+                  "fields": [
+                    {
+                      "name": "count(remision_id)",
+                      "expression": "COUNT(`remision_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(remision_id)",
+                  "displayName": "remision_id"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Remisiones pendientes hoy",
+                "showDescription": true,
+                "description": "Recibidas sin ninguna determinación reportada. No depende de la fecha de corte"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 27,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w17_contador",
             "queries": [
               {
                 "name": "main_query",
@@ -554,255 +1098,10 @@
             }
           },
           "position": {
-            "x": 4,
-            "y": 6,
+            "x": 2,
+            "y": 27,
             "width": 2,
             "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w11_barras",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "muestras_dia",
-                  "fields": [
-                    {
-                      "name": "semana",
-                      "expression": "`semana`"
-                    },
-                    {
-                      "name": "sum(muestras_recibidas)",
-                      "expression": "SUM(`muestras_recibidas`)"
-                    },
-                    {
-                      "name": "cliente_nombre",
-                      "expression": "`cliente_nombre`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "semana",
-                  "scale": {
-                    "type": "temporal"
-                  },
-                  "displayName": "Semana"
-                },
-                "y": {
-                  "fieldName": "sum(muestras_recibidas)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "displayName": "Muestras recibidas"
-                },
-                "color": {
-                  "fieldName": "cliente_nombre",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Cliente"
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Muestras recibidas por semana"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 9,
-            "width": 3,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w12_barras",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "muestras_dia",
-                  "fields": [
-                    {
-                      "name": "semana",
-                      "expression": "`semana`"
-                    },
-                    {
-                      "name": "sum(determinaciones_reportadas)",
-                      "expression": "SUM(`determinaciones_reportadas`)"
-                    },
-                    {
-                      "name": "cliente_nombre",
-                      "expression": "`cliente_nombre`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "semana",
-                  "scale": {
-                    "type": "temporal"
-                  },
-                  "displayName": "Semana"
-                },
-                "y": {
-                  "fieldName": "sum(determinaciones_reportadas)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "displayName": "Reportadas"
-                },
-                "color": {
-                  "fieldName": "cliente_nombre",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Cliente"
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Determinaciones reportadas por semana"
-              }
-            }
-          },
-          "position": {
-            "x": 3,
-            "y": 9,
-            "width": 3,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w13_lineas",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "respuesta",
-                  "fields": [
-                    {
-                      "name": "semana",
-                      "expression": "`semana`"
-                    },
-                    {
-                      "name": "avg(en_plazo)",
-                      "expression": "AVG(`en_plazo`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "line",
-              "encodings": {
-                "x": {
-                  "fieldName": "semana",
-                  "scale": {
-                    "type": "temporal"
-                  },
-                  "displayName": "Semana"
-                },
-                "y": {
-                  "fieldName": "avg(en_plazo)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "displayName": "% en plazo",
-                  "format": {
-                    "type": "number-percent",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 1
-                    }
-                  }
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "% en plazo por semana (EF-GRV)"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 15,
-            "width": 3,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "p1_w14_barras",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "respuesta",
-                  "fields": [
-                    {
-                      "name": "metodo_codigo",
-                      "expression": "`metodo_codigo`"
-                    },
-                    {
-                      "name": "avg(horas_respuesta)",
-                      "expression": "AVG(`horas_respuesta`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "metodo_codigo",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Método"
-                },
-                "y": {
-                  "fieldName": "avg(horas_respuesta)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "displayName": "Horas (promedio)"
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Horas de respuesta promedio por método"
-              }
-            }
-          },
-          "position": {
-            "x": 3,
-            "y": 15,
-            "width": 3,
-            "height": 6
           }
         }
       ],
