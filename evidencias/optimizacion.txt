@@ -1,0 +1,33 @@
+Evidencia de optimización · laboratorio.gold.fact_determinacion (componente 7 de la guía)
+Fecha: 2026-12-03 · Warehouse: Serverless Starter Warehouse 2X-Small · Notebook: etl/04_gold.sql
+Sin datos del laboratorio: solo metadatos de la tabla.
+
+1. Diseño
+   CREATE OR REPLACE TABLE ... CLUSTER BY (fecha_reporte_sk, cliente_sk)   -- liquid clustering
+   OPTIMIZE laboratorio.gold.fact_determinacion
+   ANALYZE TABLE laboratorio.gold.fact_determinacion COMPUTE STATISTICS FOR ALL COLUMNS
+   Las tres sintaxis funcionaron sin ajustes en el warehouse.
+
+2. DESCRIBE DETAIL
+   | Momento          | numFiles | sizeInBytes | clusteringColumns                |
+   |------------------|----------|-------------|----------------------------------|
+   | Antes de OPTIMIZE| 1        | 331659      | ["fecha_reporte_sk","cliente_sk"]|
+   | Después          | 1        | 331659      | ["fecha_reporte_sk","cliente_sk"]|
+   tableFeatures incluye "clustering"; clusterByAuto = false (las columnas las eligió el diseño).
+
+3. DESCRIBE HISTORY (operationParameters y operationMetrics)
+   | version | operation                          | métricas                                                                 |
+   |---------|------------------------------------|--------------------------------------------------------------------------|
+   | 1       | CREATE OR REPLACE TABLE AS SELECT  | numFiles=1, numOutputRows=30338, numOutputBytes=331659,                  |
+   |         |                                    | clusteringOnWriteStatus="late-stage clustering triggered"                |
+   El OPTIMIZE no dejó versión nueva en el historial: no reescribió ningún archivo, así que no hubo commit.
+
+4. Métricas que devolvió el propio OPTIMIZE
+   totalConsideredFiles=1 · numFilesAdded=0 · numFilesRemoved=0 · filesAdded.totalSize=0
+   clusteringMetrics: approxClusteringCoverage=1.0 · numClusteringTasksPlanned=0 · numCompactionTasksPlanned=0
+   minFileSize=16777216 (16 MiB) · maxFileSize=67108864 (64 MiB)
+
+5. Lectura
+   Con ~30.000 filas la tabla cabe en un solo archivo de 0,3 MB, muy por debajo del tamaño objetivo de 16 a 64 MB: no hay archivos pequeños que compactar ni archivos que saltar, y la escritura ya agrupó los datos (clustering on write), por eso OPTIMIZE no reescribe nada.
+   La decisión igual es correcta: las columnas de clustering son los filtros del dashboard (rango de fechas de reporte y cliente); cuando la tabla crezca con cada carga y pase a varios archivos, el data skipping por esas columnas evitará leerlos todos.
+   OPTIMIZE es idempotente y barato cuando no hay trabajo, y ANALYZE deja estadísticas de columnas para que el optimizador elija mejor los joins con las dimensiones.

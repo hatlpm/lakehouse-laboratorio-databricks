@@ -1,0 +1,2208 @@
+{
+  "datasets": [
+    {
+      "name": "muestras_dia",
+      "displayName": "PRE-1 · Recibidas y reportadas por día y cliente",
+      "queryLines": [
+        "SELECT fecha, CAST(date_trunc('WEEK', fecha) AS DATE) AS semana, cliente_nombre,\n",
+        "       remisiones_recibidas, muestras_recibidas, determinaciones_analizadas, determinaciones_reportadas\n",
+        "FROM laboratorio.gold.v_pre1_muestras_dia\n"
+      ]
+    },
+    {
+      "name": "pendientes",
+      "displayName": "PRE-1 · Remisiones pendientes",
+      "queryLines": [
+        "SELECT fecha, remision_id, cliente_nombre, fecha_recepcion, tipo_remision, muestras_recibidas, dias_antiguedad\n",
+        "FROM laboratorio.gold.v_pre1_pendientes\n"
+      ]
+    },
+    {
+      "name": "respuesta",
+      "displayName": "PRE-2 · Tiempo de respuesta por determinación reportada",
+      "queryLines": [
+        "SELECT CAST(f.fecha_reporte AS DATE) AS fecha,\n",
+        "       CAST(date_trunc('WEEK', f.fecha_reporte) AS DATE) AS semana,\n",
+        "       c.cliente_nombre, m.metodo_codigo,\n",
+        "       f.horas_respuesta,\n",
+        "       CAST(f.en_plazo AS INT) AS en_plazo\n",
+        "FROM laboratorio.gold.fact_determinacion f\n",
+        "JOIN laboratorio.gold.dim_cliente c ON c.cliente_sk = f.cliente_sk\n",
+        "JOIN laboratorio.gold.dim_metodo  m ON m.metodo_sk  = f.metodo_sk\n",
+        "WHERE f.horas_respuesta IS NOT NULL\n"
+      ]
+    },
+    {
+      "name": "analisis",
+      "displayName": "PRE-4 · Determinaciones por fecha, cliente, tipo de muestra y método",
+      "queryLines": [
+        "SELECT fecha, CAST(date_trunc('WEEK', fecha) AS DATE) AS semana, cliente_nombre,\n",
+        "       coalesce(tipo_muestra, 'Sin tipo') AS tipo_muestra, metodo_codigo, clase_control,\n",
+        "       determinaciones, reportadas, sin_reporte\n",
+        "FROM laboratorio.gold.v_pre4_analisis\n"
+      ]
+    },
+    {
+      "name": "actualidad",
+      "displayName": "PRE-8 · Última ejecución del pipeline",
+      "queryLines": [
+        "SELECT ejecutado_en, ultimo_reporte, horas_cierre_a_analitica, determinaciones, remisiones\n",
+        "FROM laboratorio.gold.v_pre8_actualidad\n",
+        "WHERE es_ultima_ejecucion\n"
+      ]
+    },
+    {
+      "name": "controles_semana",
+      "displayName": "PRE-10 · Controles por semana",
+      "queryLines": [
+        "SELECT fecha, clase_control, origen_control, metodo_codigo, controles, evaluados, cumplen, sin_evaluar\n",
+        "FROM laboratorio.gold.v_pre10_controles_semana\n"
+      ]
+    },
+    {
+      "name": "controles_evaluados",
+      "displayName": "PRE-10 · Un registro por control evaluado",
+      "queryLines": [
+        "SELECT fh.inicio_semana AS fecha, c.clase_control, c.origen_control, m.metodo_codigo,\n",
+        "       CAST(f.control_cumple AS INT) AS cumple\n",
+        "FROM laboratorio.gold.fact_determinacion f\n",
+        "JOIN laboratorio.gold.dim_control c  ON c.control_sk = f.control_sk\n",
+        "JOIN laboratorio.gold.dim_metodo  m  ON m.metodo_sk  = f.metodo_sk\n",
+        "JOIN laboratorio.gold.dim_fecha   fh ON fh.fecha_sk  = f.fecha_hoja_sk\n",
+        "WHERE f.control_evaluado\n"
+      ]
+    },
+    {
+      "name": "calidad",
+      "displayName": "Calidad de datos · última ejecución",
+      "queryLines": [
+        "SELECT regla_id, capa, tabla, tipo, severidad, descripcion, filas_evaluadas, filas_incumplen,\n",
+        "       accion, CAST(cumple AS INT) AS cumple\n",
+        "FROM laboratorio.gold.v_calidad_ultima\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "pagina_1",
+      "displayName": "Gerencia",
+      "layout": [
+        {
+          "widget": {
+            "name": "p1_w1_texto",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Laboratorio · Vista de gerencia\n",
+                "Cuánto entra, cuánto se reporta, en cuánto tiempo y qué tan al día están los datos (preguntas PRE-1, PRE-2 y PRE-8).\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w2_filtro_fecha",
+            "queries": [
+              {
+                "name": "f_p1_w2_filtro_fecha_muestras_dia",
+                "query": {
+                  "datasetName": "muestras_dia",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p1_w2_filtro_fecha_respuesta",
+                "query": {
+                  "datasetName": "respuesta",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "fecha",
+                    "displayName": "Rango de fechas",
+                    "queryName": "f_p1_w2_filtro_fecha_muestras_dia"
+                  },
+                  {
+                    "fieldName": "fecha",
+                    "displayName": "Rango de fechas",
+                    "queryName": "f_p1_w2_filtro_fecha_respuesta"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Rango de fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w3_filtro_seleccion",
+            "queries": [
+              {
+                "name": "f_p1_w3_filtro_seleccion_muestras_dia",
+                "query": {
+                  "datasetName": "muestras_dia",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p1_w3_filtro_seleccion_respuesta",
+                "query": {
+                  "datasetName": "respuesta",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p1_w3_filtro_seleccion_pendientes",
+                "query": {
+                  "datasetName": "pendientes",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cliente_nombre",
+                    "displayName": "Cliente",
+                    "queryName": "f_p1_w3_filtro_seleccion_muestras_dia"
+                  },
+                  {
+                    "fieldName": "cliente_nombre",
+                    "displayName": "Cliente",
+                    "queryName": "f_p1_w3_filtro_seleccion_respuesta"
+                  },
+                  {
+                    "fieldName": "cliente_nombre",
+                    "displayName": "Cliente",
+                    "queryName": "f_p1_w3_filtro_seleccion_pendientes"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cliente"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w4_filtro_seleccion",
+            "queries": [
+              {
+                "name": "f_p1_w4_filtro_seleccion_respuesta",
+                "query": {
+                  "datasetName": "respuesta",
+                  "fields": [
+                    {
+                      "name": "metodo_codigo",
+                      "expression": "`metodo_codigo`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "metodo_codigo",
+                    "displayName": "Método",
+                    "queryName": "f_p1_w4_filtro_seleccion_respuesta"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Método"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w5_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "muestras_dia",
+                  "fields": [
+                    {
+                      "name": "sum(muestras_recibidas)",
+                      "expression": "SUM(`muestras_recibidas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(muestras_recibidas)",
+                  "displayName": "muestras_recibidas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Muestras recibidas",
+                "showDescription": true,
+                "description": "Suma de muestras de las remisiones recibidas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w6_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "muestras_dia",
+                  "fields": [
+                    {
+                      "name": "sum(determinaciones_reportadas)",
+                      "expression": "SUM(`determinaciones_reportadas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(determinaciones_reportadas)",
+                  "displayName": "determinaciones_reportadas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones reportadas",
+                "showDescription": true,
+                "description": "Estado Cumple o Repetición, sin controles internos"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w7_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "pendientes",
+                  "fields": [
+                    {
+                      "name": "count(remision_id)",
+                      "expression": "COUNT(`remision_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(remision_id)",
+                  "displayName": "remision_id"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Remisiones pendientes",
+                "showDescription": true,
+                "description": "Recibidas sin ninguna determinación reportada"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w8_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "respuesta",
+                  "fields": [
+                    {
+                      "name": "avg(horas_respuesta)",
+                      "expression": "AVG(`horas_respuesta`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(horas_respuesta)",
+                  "displayName": "horas_respuesta",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horas de respuesta (promedio)",
+                "showDescription": true,
+                "description": "Horas corridas entre la recepción y el reporte"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w9_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "respuesta",
+                  "fields": [
+                    {
+                      "name": "avg(en_plazo)",
+                      "expression": "AVG(`en_plazo`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(en_plazo)",
+                  "displayName": "en_plazo",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% en plazo (EF-GRV, 30 h)",
+                "showDescription": true,
+                "description": "Determinaciones EF-GRV reportadas en 30 horas o menos"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 6,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w10_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "actualidad",
+                  "fields": [
+                    {
+                      "name": "max(horas_cierre_a_analitica)",
+                      "expression": "MAX(`horas_cierre_a_analitica`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "max(horas_cierre_a_analitica)",
+                  "displayName": "horas_cierre_a_analitica",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horas del último reporte a la analítica",
+                "showDescription": true,
+                "description": "Entre el último reporte del laboratorio y la última carga del pipeline"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 6,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w11_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "muestras_dia",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "sum(muestras_recibidas)",
+                      "expression": "SUM(`muestras_recibidas`)"
+                    },
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana"
+                },
+                "y": {
+                  "fieldName": "sum(muestras_recibidas)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Muestras recibidas"
+                },
+                "color": {
+                  "fieldName": "cliente_nombre",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Cliente"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Muestras recibidas por semana"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w12_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "muestras_dia",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "sum(determinaciones_reportadas)",
+                      "expression": "SUM(`determinaciones_reportadas`)"
+                    },
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana"
+                },
+                "y": {
+                  "fieldName": "sum(determinaciones_reportadas)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Reportadas"
+                },
+                "color": {
+                  "fieldName": "cliente_nombre",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Cliente"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones reportadas por semana"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w13_lineas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "respuesta",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "avg(en_plazo)",
+                      "expression": "AVG(`en_plazo`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana"
+                },
+                "y": {
+                  "fieldName": "avg(en_plazo)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "% en plazo",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% en plazo por semana (EF-GRV)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p1_w14_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "respuesta",
+                  "fields": [
+                    {
+                      "name": "metodo_codigo",
+                      "expression": "`metodo_codigo`"
+                    },
+                    {
+                      "name": "avg(horas_respuesta)",
+                      "expression": "AVG(`horas_respuesta`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "metodo_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Método"
+                },
+                "y": {
+                  "fieldName": "avg(horas_respuesta)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Horas (promedio)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horas de respuesta promedio por método"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 15,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "pagina_2",
+      "displayName": "Operativo",
+      "layout": [
+        {
+          "widget": {
+            "name": "p2_w1_texto",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Laboratorio · Vista operativa\n",
+                "Qué se analizó, por método y tipo de muestra, y qué remisiones siguen sin reporte (preguntas PRE-1 y PRE-4).\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w2_filtro_fecha",
+            "queries": [
+              {
+                "name": "f_p2_w2_filtro_fecha_analisis",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "fecha",
+                    "displayName": "Rango de fechas",
+                    "queryName": "f_p2_w2_filtro_fecha_analisis"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Rango de fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w3_filtro_seleccion",
+            "queries": [
+              {
+                "name": "f_p2_w3_filtro_seleccion_analisis",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p2_w3_filtro_seleccion_pendientes",
+                "query": {
+                  "datasetName": "pendientes",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cliente_nombre",
+                    "displayName": "Cliente",
+                    "queryName": "f_p2_w3_filtro_seleccion_analisis"
+                  },
+                  {
+                    "fieldName": "cliente_nombre",
+                    "displayName": "Cliente",
+                    "queryName": "f_p2_w3_filtro_seleccion_pendientes"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cliente"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w4_filtro_seleccion",
+            "queries": [
+              {
+                "name": "f_p2_w4_filtro_seleccion_analisis",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "metodo_codigo",
+                      "expression": "`metodo_codigo`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "metodo_codigo",
+                    "displayName": "Método",
+                    "queryName": "f_p2_w4_filtro_seleccion_analisis"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Método"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w5_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "sum(determinaciones)",
+                      "expression": "SUM(`determinaciones`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(determinaciones)",
+                  "displayName": "determinaciones"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones",
+                "showDescription": true,
+                "description": "Incluye muestras y controles"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w6_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "sum(reportadas)",
+                      "expression": "SUM(`reportadas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(reportadas)",
+                  "displayName": "reportadas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Reportadas"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w7_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "sum(sin_reporte)",
+                      "expression": "SUM(`sin_reporte`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(sin_reporte)",
+                  "displayName": "sin_reporte"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sin reporte",
+                "showDescription": true,
+                "description": "Controles internos, no cumple y sin estado"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w8_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "sum(determinaciones)",
+                      "expression": "SUM(`determinaciones`)"
+                    },
+                    {
+                      "name": "metodo_codigo",
+                      "expression": "`metodo_codigo`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana"
+                },
+                "y": {
+                  "fieldName": "sum(determinaciones)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Determinaciones"
+                },
+                "color": {
+                  "fieldName": "metodo_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Método"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones por semana y método"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w9_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "clase_control",
+                      "expression": "`clase_control`"
+                    },
+                    {
+                      "name": "sum(determinaciones)",
+                      "expression": "SUM(`determinaciones`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "clase_control",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Clase"
+                },
+                "y": {
+                  "fieldName": "sum(determinaciones)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Determinaciones"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones por clase",
+                "showDescription": true,
+                "description": "Muestra, blanco, estándar o duplicado"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 6,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w10_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "tipo_muestra",
+                      "expression": "`tipo_muestra`"
+                    },
+                    {
+                      "name": "sum(determinaciones)",
+                      "expression": "SUM(`determinaciones`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "tipo_muestra",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Tipo de muestra"
+                },
+                "y": {
+                  "fieldName": "sum(determinaciones)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Determinaciones"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones por tipo de muestra"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w11_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "analisis",
+                  "fields": [
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    },
+                    {
+                      "name": "sum(determinaciones)",
+                      "expression": "SUM(`determinaciones`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "cliente_nombre",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Cliente"
+                },
+                "y": {
+                  "fieldName": "sum(determinaciones)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Determinaciones"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Determinaciones por cliente"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 12,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p2_w12_tabla",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "pendientes",
+                  "fields": [
+                    {
+                      "name": "remision_id",
+                      "expression": "`remision_id`"
+                    },
+                    {
+                      "name": "cliente_nombre",
+                      "expression": "`cliente_nombre`"
+                    },
+                    {
+                      "name": "fecha_recepcion",
+                      "expression": "`fecha_recepcion`"
+                    },
+                    {
+                      "name": "tipo_remision",
+                      "expression": "`tipo_remision`"
+                    },
+                    {
+                      "name": "muestras_recibidas",
+                      "expression": "`muestras_recibidas`"
+                    },
+                    {
+                      "name": "dias_antiguedad",
+                      "expression": "`dias_antiguedad`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "remision_id",
+                    "displayName": "Remisión"
+                  },
+                  {
+                    "fieldName": "cliente_nombre",
+                    "displayName": "Cliente"
+                  },
+                  {
+                    "fieldName": "fecha_recepcion",
+                    "displayName": "Recepción"
+                  },
+                  {
+                    "fieldName": "tipo_remision",
+                    "displayName": "Tipo"
+                  },
+                  {
+                    "fieldName": "muestras_recibidas",
+                    "displayName": "Muestras"
+                  },
+                  {
+                    "fieldName": "dias_antiguedad",
+                    "displayName": "Días de antigüedad"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Remisiones pendientes (recibidas sin ninguna determinación reportada)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 18,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "pagina_3",
+      "displayName": "Control de calidad",
+      "layout": [
+        {
+          "widget": {
+            "name": "p3_w1_texto",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Laboratorio · Control de calidad analítico\n",
+                "Blancos (menor que 0,3 g/t), estándares (dentro de ±3 desviaciones del valor de referencia vigente) y duplicados (Thompson-Howarth), por semana (pregunta PRE-10).\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w2_filtro_fecha",
+            "queries": [
+              {
+                "name": "f_p3_w2_filtro_fecha_controles_semana",
+                "query": {
+                  "datasetName": "controles_semana",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p3_w2_filtro_fecha_controles_evaluados",
+                "query": {
+                  "datasetName": "controles_evaluados",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "fecha",
+                    "displayName": "Rango de semanas",
+                    "queryName": "f_p3_w2_filtro_fecha_controles_semana"
+                  },
+                  {
+                    "fieldName": "fecha",
+                    "displayName": "Rango de semanas",
+                    "queryName": "f_p3_w2_filtro_fecha_controles_evaluados"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Rango de semanas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w3_filtro_seleccion",
+            "queries": [
+              {
+                "name": "f_p3_w3_filtro_seleccion_controles_semana",
+                "query": {
+                  "datasetName": "controles_semana",
+                  "fields": [
+                    {
+                      "name": "clase_control",
+                      "expression": "`clase_control`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p3_w3_filtro_seleccion_controles_evaluados",
+                "query": {
+                  "datasetName": "controles_evaluados",
+                  "fields": [
+                    {
+                      "name": "clase_control",
+                      "expression": "`clase_control`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "clase_control",
+                    "displayName": "Clase de control",
+                    "queryName": "f_p3_w3_filtro_seleccion_controles_semana"
+                  },
+                  {
+                    "fieldName": "clase_control",
+                    "displayName": "Clase de control",
+                    "queryName": "f_p3_w3_filtro_seleccion_controles_evaluados"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Clase de control"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w4_filtro_seleccion",
+            "queries": [
+              {
+                "name": "f_p3_w4_filtro_seleccion_controles_semana",
+                "query": {
+                  "datasetName": "controles_semana",
+                  "fields": [
+                    {
+                      "name": "origen_control",
+                      "expression": "`origen_control`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_p3_w4_filtro_seleccion_controles_evaluados",
+                "query": {
+                  "datasetName": "controles_evaluados",
+                  "fields": [
+                    {
+                      "name": "origen_control",
+                      "expression": "`origen_control`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "origen_control",
+                    "displayName": "Origen",
+                    "queryName": "f_p3_w4_filtro_seleccion_controles_semana"
+                  },
+                  {
+                    "fieldName": "origen_control",
+                    "displayName": "Origen",
+                    "queryName": "f_p3_w4_filtro_seleccion_controles_evaluados"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Origen"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w5_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "controles_semana",
+                  "fields": [
+                    {
+                      "name": "sum(controles)",
+                      "expression": "SUM(`controles`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(controles)",
+                  "displayName": "controles"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Controles"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w6_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "controles_evaluados",
+                  "fields": [
+                    {
+                      "name": "avg(cumple)",
+                      "expression": "AVG(`cumple`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(cumple)",
+                  "displayName": "cumple",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% que cumple",
+                "showDescription": true,
+                "description": "Sobre los controles evaluados"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w7_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "controles_semana",
+                  "fields": [
+                    {
+                      "name": "sum(sin_evaluar)",
+                      "expression": "SUM(`sin_evaluar`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(sin_evaluar)",
+                  "displayName": "sin_evaluar"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sin evaluar",
+                "showDescription": true,
+                "description": "Retalla, sin par, sin estándar en el catálogo o sin tenor"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 3,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w8_lineas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "controles_evaluados",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "avg(cumple)",
+                      "expression": "AVG(`cumple`)"
+                    },
+                    {
+                      "name": "clase_control",
+                      "expression": "`clase_control`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "fecha",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana (lunes)"
+                },
+                "y": {
+                  "fieldName": "avg(cumple)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "% que cumple",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "clase_control",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Clase"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% de controles que cumplen por semana"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w9_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "controles_semana",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "sum(controles)",
+                      "expression": "SUM(`controles`)"
+                    },
+                    {
+                      "name": "clase_control",
+                      "expression": "`clase_control`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "fecha",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana (lunes)"
+                },
+                "y": {
+                  "fieldName": "sum(controles)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Controles"
+                },
+                "color": {
+                  "fieldName": "clase_control",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Clase"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Controles por semana"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "p3_w10_barras",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "controles_semana",
+                  "fields": [
+                    {
+                      "name": "clase_control",
+                      "expression": "`clase_control`"
+                    },
+                    {
+                      "name": "sum(sin_evaluar)",
+                      "expression": "SUM(`sin_evaluar`)"
+                    },
+                    {
+                      "name": "metodo_codigo",
+                      "expression": "`metodo_codigo`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "clase_control",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Clase"
+                },
+                "y": {
+                  "fieldName": "sum(sin_evaluar)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Sin evaluar"
+                },
+                "color": {
+                  "fieldName": "metodo_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Método"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Controles sin evaluar por clase"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 12,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "pagina_4",
+      "displayName": "Calidad de datos",
+      "layout": [
+        {
+          "widget": {
+            "name": "p4_w1_texto",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Calidad de datos del pipeline\n",
+                "Resultado de las validaciones de la última ejecución. Una regla de severidad ERROR detiene el pipeline; una de AVISO marca los registros y sigue.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "p4_w2_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "calidad",
+                  "fields": [
+                    {
+                      "name": "count(regla_id)",
+                      "expression": "COUNT(`regla_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(regla_id)",
+                  "displayName": "regla_id"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Reglas evaluadas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p4_w3_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "calidad",
+                  "fields": [
+                    {
+                      "name": "sum(cumple)",
+                      "expression": "SUM(`cumple`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(cumple)",
+                  "displayName": "cumple"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Reglas que cumplen"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p4_w4_contador",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "calidad",
+                  "fields": [
+                    {
+                      "name": "sum(filas_incumplen)",
+                      "expression": "SUM(`filas_incumplen`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(filas_incumplen)",
+                  "displayName": "filas_incumplen"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Filas que incumplen"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "p4_w5_tabla",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "calidad",
+                  "fields": [
+                    {
+                      "name": "regla_id",
+                      "expression": "`regla_id`"
+                    },
+                    {
+                      "name": "capa",
+                      "expression": "`capa`"
+                    },
+                    {
+                      "name": "tabla",
+                      "expression": "`tabla`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "severidad",
+                      "expression": "`severidad`"
+                    },
+                    {
+                      "name": "descripcion",
+                      "expression": "`descripcion`"
+                    },
+                    {
+                      "name": "filas_evaluadas",
+                      "expression": "`filas_evaluadas`"
+                    },
+                    {
+                      "name": "filas_incumplen",
+                      "expression": "`filas_incumplen`"
+                    },
+                    {
+                      "name": "accion",
+                      "expression": "`accion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "regla_id",
+                    "displayName": "Regla"
+                  },
+                  {
+                    "fieldName": "capa",
+                    "displayName": "Capa"
+                  },
+                  {
+                    "fieldName": "tabla",
+                    "displayName": "Tabla"
+                  },
+                  {
+                    "fieldName": "tipo",
+                    "displayName": "Tipo"
+                  },
+                  {
+                    "fieldName": "severidad",
+                    "displayName": "Severidad"
+                  },
+                  {
+                    "fieldName": "descripcion",
+                    "displayName": "Qué se espera"
+                  },
+                  {
+                    "fieldName": "filas_evaluadas",
+                    "displayName": "Filas evaluadas"
+                  },
+                  {
+                    "fieldName": "filas_incumplen",
+                    "displayName": "Filas que incumplen"
+                  },
+                  {
+                    "fieldName": "accion",
+                    "displayName": "Acción"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Reglas de calidad"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ]
+}

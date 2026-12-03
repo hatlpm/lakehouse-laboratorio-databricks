@@ -1,0 +1,10 @@
+Job: zz_prueba_fallo (job_id 1048369437175617)   Ejecucion: run_id 486179404374501   Interfaz: /jobs/1048369437175617/runs/486179404374501
+Inicio: 2026-12-03 13:03:27   Fin: 2026-12-03 13:03:30   Duracion total: 0m 03s
+
+tarea                  depende_de        ciclo      resultado       intento inicio              duracion mensaje                                                                                                                                          
+-----                  ----------        -----      ---------       ------- ------              -------- -------                                                                                                                                          
+falla_a_proposito                        TERMINATED FAILED                0 2026-12-03 13:03:27 0m 02s   [TABLE_OR_VIEW_NOT_FOUND] The table or view `laboratorio`.`bronze`.`tabla_que_no_existe` cannot be found. Verify the spelling and correctness of 
+                                                                                                         the schema and ...                                                                                                                               
+depende_de_la_anterior falla_a_proposito SKIPPED    UPSTREAM_FAILED       0 2026-12-03 13:03:29 0m 00s   An upstream task failed.                                                                                                                         
+
+RESULTADO GLOBAL: FAILED - Task falla_a_proposito failed with message: Workload failed, see run output for details. This caused all downstream tasks to get skipped.

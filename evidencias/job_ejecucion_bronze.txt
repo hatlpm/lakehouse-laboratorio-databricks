@@ -1,0 +1,8 @@
+Job: pipeline_laboratorio (job_id 420543096008662)   Ejecucion: run_id 718968574181403   Interfaz: /jobs/420543096008662/runs/718968574181403
+Inicio: 2026-12-03 13:02:32   Fin: 2026-12-03 13:02:54   Duracion total: 0m 22s
+
+tarea  depende_de ciclo      resultado intento inicio              duracion mensaje
+-----  ---------- -----      --------- ------- ------              -------- -------
+bronze            TERMINATED SUCCESS         0 2026-12-03 13:02:32 0m 22s          
+
+RESULTADO GLOBAL: SUCCESS

@@ -1,0 +1,30 @@
+{
+  "name": "zz_prueba_fallo",
+  "description": "Job de prueba: la primera tarea falla a proposito y la segunda depende de ella. No forma parte del pipeline.",
+  "max_concurrent_runs": 1,
+  "tasks": [
+    {
+      "task_key": "falla_a_proposito",
+      "notebook_task": {
+        "notebook_path": "__RUTA_WORKSPACE__/jobs/prueba_fallo/falla_a_proposito",
+        "source": "WORKSPACE",
+        "warehouse_id": "__WAREHOUSE_ID__"
+      },
+      "timeout_seconds": 600,
+      "max_retries": 0
+    },
+    {
+      "task_key": "depende_de_la_anterior",
+      "depends_on": [
+        { "task_key": "falla_a_proposito" }
+      ],
+      "notebook_task": {
+        "notebook_path": "__RUTA_WORKSPACE__/jobs/prueba_fallo/no_se_ejecuta",
+        "source": "WORKSPACE",
+        "warehouse_id": "__WAREHOUSE_ID__"
+      },
+      "timeout_seconds": 600,
+      "max_retries": 0
+    }
+  ]
+}

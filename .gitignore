@@ -1,0 +1,32 @@
+# Datos: ningún archivo de datos entra al repositorio
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.parquet
+raw_data/
+datos/
+
+# Credenciales y configuración local
+.env
+.env.*
+.databrickscfg
+*.local.ps1
+*.local.json
+.mcp.json
+.ai-dev-kit/
+db_info.txt
+
+# Archivos de trabajo con el asistente
+CLAUDE.md
+.claude/
+
+# Python y sistema
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db
+
+# Evidencias con datos reales (capturas del dashboard con nombres de cliente)
+evidencias/privado/

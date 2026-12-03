@@ -1,0 +1,83 @@
+Evidencia · componente 5 (calidad de datos) · notebook calidad/05_calidad.sql
+Origen: laboratorio.gold.v_calidad_ultima y laboratorio.silver.cuarentena_determinaciones
+Solo conteos y porcentajes agregados; no contiene datos del laboratorio.
+
+## Resumen de la última ejecución
+ejecutado_en              reglas  reglas_error  error_no_cumple  reglas_aviso  aviso_con_filas
+------------------------  ------  ------------  ---------------  ------------  ---------------
+2026-12-03T18:13:10.673Z  50      26            0                24            15
+
+## Resultado por regla
+regla_id  capa    tabla                  tipo        severidad  filas_evaluadas  filas_incumplen  pct_cumple  cumple  accion
+--------  ------  ---------------------  ----------  ---------  ---------------  ---------------  ----------  ------  -------------------------------------------------------------------------------------------------------------------
+DQ01      silver  determinaciones        nulos       ERROR      30338            0                100.0       true    Detiene el pipeline: una determinación sin clave no se puede cargar en Gold
+DQ02      silver  remisiones             nulos       ERROR      958              0                100.0       true    Detiene el pipeline: una remisión sin clave no se puede cargar en Gold
+DQ03      silver  remisiones             nulos       ERROR      958              0                100.0       true    Detiene el pipeline: sin fecha de recepción no hay horas de respuesta ni pendientes
+DQ04      silver  determinaciones        nulos       AVISO      30338            46               99.84       false   Se conserva remision_id_original; la fila sigue en Silver y Gold y va a cuarentena
+DQ05      silver  determinaciones        nulos       AVISO      19995            53               99.73       false   Cuenta como reportada pero queda sin horas de respuesta; va a cuarentena
+DQ06      silver  determinaciones        nulos       AVISO      19995            3                99.98       false   Cuenta como reportada sin valor de tenor; va a cuarentena
+DQ07      silver  determinaciones        nulos       AVISO      30338            764              97.48       false   Marcada sin_posicion (RS10): no entra en la clave hoja + posición; va a cuarentena
+DQ08      silver  determinaciones        unicidad    ERROR      30338            0                100.0       true    Detiene el pipeline: una clave repetida duplicaría la determinación en Gold
+DQ09      silver  remisiones             unicidad    ERROR      958              0                100.0       true    Detiene el pipeline: una remisión repetida duplicaría el hecho y sus horas de respuesta
+DQ10      silver  determinaciones        unicidad    AVISO      30338            1896             93.75       false   Marcada clave_repetida (RS10); no se borra porque no se sabe cuál es la correcta; va a cuarentena
+DQ11      gold    fact_determinacion     unicidad    ERROR      30338            0                100.0       true    Detiene el pipeline: el hecho rompió su grano y contaría dos veces
+DQ12      gold    fact_remision          unicidad    ERROR      958              0                100.0       true    Detiene el pipeline: el hecho rompió su grano y contaría dos veces
+DQ13      gold    dim_fecha              unicidad    ERROR      365              0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
+DQ14      gold    dim_cliente            unicidad    ERROR      7                0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
+DQ15      gold    dim_metodo             unicidad    ERROR      4                0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
+DQ16      gold    dim_control            unicidad    ERROR      17               0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
+DQ17      gold    dim_estandar           unicidad    ERROR      24               0                100.0       true    Detiene el pipeline: una clave sustituta repetida multiplica las filas del hecho al unir
+DQ18      gold    dim_estandar           unicidad    ERROR      23               0                100.0       true    Detiene el pipeline: una lectura de estándar se juzgaría contra dos valores de referencia
+DQ19      bronze  remisiones             tipos       AVISO      958              0                100.0       true    El valor que no cupo se conserva en _rescued_data; la fila sigue y se revisa el origen
+DQ20      bronze  muestras_fisicas       tipos       AVISO      5617             0                100.0       true    El valor que no cupo se conserva en _rescued_data; la fila sigue y se revisa el origen
+DQ21      bronze  muestras_digitales     tipos       AVISO      4764             0                100.0       true    El valor que no cupo se conserva en _rescued_data; la fila sigue y se revisa el origen
+DQ22      bronze  bd_ordenes_activo      tipos       AVISO      18156            0                100.0       true    El valor que no cupo se conserva en _rescued_data; la fila sigue y se revisa el origen
+DQ23      bronze  bd_ordenes_anterior    tipos       AVISO      21802            0                100.0       true    El valor que no cupo se conserva en _rescued_data; la fila sigue y se revisa el origen
+DQ24      bronze  estandares             tipos       AVISO      22               0                100.0       true    El valor que no cupo se conserva en _rescued_data; la fila sigue y se revisa el origen
+DQ25      bronze  constantes_duplicados  tipos       AVISO      4                0                100.0       true    El valor que no cupo se conserva en _rescued_data; la fila sigue y se revisa el origen
+DQ26      silver  determinaciones        tipos       AVISO      30045            2                99.99       false   Marcada tenor_invalido: el tenor queda nulo, el texto original sigue en Bronze; va a cuarentena
+DQ27      silver  determinaciones        tipos       AVISO      30338            1                99.99       false   Queda como SIN METODO y se conserva metodo_original; va a cuarentena
+DQ28      silver  determinaciones        tipos       AVISO      30338            295              99.02       false   Queda como Sin estado: no cuenta como reportada; va a cuarentena
+DQ29      silver  determinaciones        tipos       AVISO      30338            440              98.54       false   Queda como Sin clasificar: no entra en los indicadores de control; va a cuarentena
+DQ30      silver  determinaciones        coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: Silver perdió o duplicó determinaciones
+DQ31      silver  determinaciones        coherencia  AVISO      18156            12               99.93       false   Se conserva; no se pueden calcular sus horas de respuesta; va a cuarentena
+DQ32      silver  muestras_recibidas     coherencia  AVISO      10381            3                99.97       false   La muestra se conserva pero no suma a ninguna remisión hasta corregir la recepción
+DQ33      silver  remisiones             coherencia  AVISO      958              11               98.85       false   La remisión se conserva y cuenta como recibida con 0 muestras
+DQ34      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: Gold perdió o duplicó determinaciones
+DQ35      gold    fact_remision          coherencia  ERROR      958              0                100.0       true    Detiene el pipeline: Gold perdió o duplicó remisiones
+DQ36      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ37      gold    fact_determinacion     coherencia  ERROR      29982            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ38      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ39      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ40      gold    fact_determinacion     coherencia  ERROR      30338            0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ41      gold    fact_determinacion     coherencia  ERROR      1144             0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ42      gold    fact_remision          coherencia  ERROR      958              0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ43      gold    fact_remision          coherencia  ERROR      958              0                100.0       true    Detiene el pipeline: la fila huérfana desaparece al unir el hecho con la dimensión
+DQ44      gold    fact_determinacion     coherencia  AVISO      1066             4                99.62       false   Se conserva con control_evaluado = false (RG08): no entra en el % de controles; se revisa el catálogo de estándares
+DQ45      silver  determinaciones        rango       AVISO      30043            0                100.0       true    El valor se conserva; va a cuarentena para corregirlo en el origen
+DQ46      silver  determinaciones        rango       AVISO      29982            18               99.93       false   Las fechas se conservan; va a cuarentena para corregirlas en el origen
+DQ47      silver  determinaciones        rango       AVISO      17788            28               99.84       false   Las fechas se conservan; sus horas de respuesta salen negativas; va a cuarentena
+DQ48      gold    dim_estandar           rango       ERROR      24               0                100.0       true    Detiene el pipeline: la versión no se puede asignar a ninguna lectura
+DQ49      gold    dim_estandar           rango       ERROR      24               0                100.0       true    Detiene el pipeline: una lectura caería en dos versiones a la vez
+DQ50      gold    fact_determinacion     rango       AVISO      11256            0                100.0       true    Se conserva sin horas de respuesta; el origen está en las fechas y la fila está en cuarentena (DQ47)
+
+## Cuarentena por motivo
+motivo                               filas
+-----------------------------------  -----
+DQ04 sin remisión                    46
+DQ05 reportada sin fecha de reporte  53
+DQ06 reportada sin tenor             3
+DQ07 sin posición                    764
+DQ10 clave hoja + posición repetida  1896
+DQ26 tenor inválido                  2
+DQ27 sin método                      1
+DQ28 sin estado                      295
+DQ29 control sin clasificar          440
+DQ31 remisión no está en recepción   12
+DQ46 reporte antes de la hoja        18
+DQ47 reporte antes de la recepción   28
+
+## Cuarentena total
+filas_en_cuarentena  filas_con_varios_motivos  filas_silver
+-------------------  ------------------------  ------------
+3207                 351                       30338

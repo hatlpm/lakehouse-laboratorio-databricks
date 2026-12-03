@@ -1,0 +1,97 @@
+{
+  "name": "pipeline_laboratorio",
+  "description": "Pipeline medallion del laboratorio: bronze -> silver -> dim_estandar_scd2 -> gold -> calidad. Cada tarea es un notebook SQL que corre en el SQL warehouse serverless. Lo despliega tools/desplegar_job.ps1.",
+  "tags": {
+    "proyecto": "proyecto-final-bootcamp",
+    "capa": "orquestacion"
+  },
+  "max_concurrent_runs": 1,
+  "timeout_seconds": 7200,
+  "schedule": {
+    "quartz_cron_expression": "0 0 18 * * ?",
+    "timezone_id": "America/Bogota",
+    "pause_status": "PAUSED"
+  },
+  "queue": {
+    "enabled": true
+  },
+  "tasks": [
+    {
+      "task_key": "bronze",
+      "description": "Ingesta: cada hoja de Excel del volume a una tabla Delta en laboratorio.bronze",
+      "notebook_task": {
+        "notebook_path": "__RUTA_WORKSPACE__/etl/01_bronze",
+        "source": "WORKSPACE",
+        "warehouse_id": "__WAREHOUSE_ID__"
+      },
+      "timeout_seconds": 1800,
+      "max_retries": 1,
+      "min_retry_interval_millis": 60000,
+      "retry_on_timeout": false
+    },
+    {
+      "task_key": "silver",
+      "description": "Limpieza y reglas de negocio RS01-RS10 hacia laboratorio.silver",
+      "depends_on": [
+        { "task_key": "bronze" }
+      ],
+      "notebook_task": {
+        "notebook_path": "__RUTA_WORKSPACE__/etl/02_silver",
+        "source": "WORKSPACE",
+        "warehouse_id": "__WAREHOUSE_ID__"
+      },
+      "timeout_seconds": 1800,
+      "max_retries": 1,
+      "min_retry_interval_millis": 60000,
+      "retry_on_timeout": false
+    },
+    {
+      "task_key": "dim_estandar_scd2",
+      "description": "Dimension de estandares con SCD tipo 2 (MERGE) en laboratorio.gold, antes de los hechos",
+      "depends_on": [
+        { "task_key": "silver" }
+      ],
+      "notebook_task": {
+        "notebook_path": "__RUTA_WORKSPACE__/etl/03_dim_estandar_scd2",
+        "source": "WORKSPACE",
+        "warehouse_id": "__WAREHOUSE_ID__"
+      },
+      "timeout_seconds": 1800,
+      "max_retries": 1,
+      "min_retry_interval_millis": 60000,
+      "retry_on_timeout": false
+    },
+    {
+      "task_key": "gold",
+      "description": "Modelo dimensional (dim_ y fact_) y vistas de metricas en laboratorio.gold",
+      "depends_on": [
+        { "task_key": "dim_estandar_scd2" }
+      ],
+      "notebook_task": {
+        "notebook_path": "__RUTA_WORKSPACE__/etl/04_gold",
+        "source": "WORKSPACE",
+        "warehouse_id": "__WAREHOUSE_ID__"
+      },
+      "timeout_seconds": 1800,
+      "max_retries": 1,
+      "min_retry_interval_millis": 60000,
+      "retry_on_timeout": false
+    },
+    {
+      "task_key": "calidad",
+      "description": "Reglas de calidad de datos sobre silver y gold",
+      "depends_on": [
+        { "task_key": "gold" }
+      ],
+      "notebook_task": {
+        "notebook_path": "__RUTA_WORKSPACE__/calidad/05_calidad",
+        "source": "WORKSPACE",
+        "warehouse_id": "__WAREHOUSE_ID__"
+      },
+      "timeout_seconds": 1800,
+      "max_retries": 1,
+      "min_retry_interval_millis": 60000,
+      "retry_on_timeout": false
+    }
+  ]
+}
