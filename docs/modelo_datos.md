@@ -122,7 +122,7 @@ Hay dos medidas, alineadas con el análisis de capacidad previo del laboratorio.
 | Por muestra | 1 determinación reportada | Recepción de su remisión | `Fecha reporte` de esa determinación | `fact_determinacion.horas_respuesta`, `en_plazo` | Principal: % de determinaciones `EF-GRV` reportadas en ≤ 30 h, meta 90 %. También la mediana de horas |
 | Por remisión | 1 remisión | Recepción | Primer reporte (`horas_primera_entrega`) y último reporte (`horas_entrega_completa`) | `fact_remision` | Promedio de horas a la primera entrega y % de remisiones con primera entrega en ≤ 30 h. Todas las remisiones pesan igual, tengan 1 o 100 muestras |
 
-Cobertura: 19.906 de las 19.995 determinaciones reportadas tienen horas (antes de RG14 eran 11.256). Las 89 restantes no tienen fecha de reporte, no tienen remisión o su diferencia sale negativa (RG05). En todo el año: `EF-GRV` 16.442 de 18.732 en plazo (87,8 %), mediana 21,2 h. Remisiones pendientes: 9.
+Cobertura: 19.906 de las 19.995 determinaciones reportadas tienen horas (antes de RG14 eran 11.256). Las 89 restantes no tienen fecha de reporte, no tienen remisión o su diferencia sale negativa (RG05). En todo el año: `EF-GRV` 16.341 de 18.483 en plazo (88,4 %), mediana 21,2 h. Remisiones pendientes: 9.
 
 ## 5. Métricas del dashboard
 

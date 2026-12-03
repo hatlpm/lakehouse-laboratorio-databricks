@@ -5,7 +5,7 @@ Solo conteos y porcentajes agregados; no contiene datos del laboratorio.
 ## Resumen de la última ejecución
 ejecutado_en              reglas  reglas_error  error_no_cumple  reglas_aviso  aviso_con_filas
 ------------------------  ------  ------------  ---------------  ------------  ---------------
-2026-12-03T20:51:55.622Z  50      26            0                24            15
+2026-12-03T21:27:40.495Z  50      26            0                24            15
 
 ## Resultado por regla
 regla_id  capa    tabla                  tipo        severidad  filas_evaluadas  filas_incumplen  pct_cumple  cumple  accion

@@ -72,7 +72,7 @@ Los libros de resultados ("BD ordenes") también aportan la fecha de recepción:
 ├── README.md
 ├── ddl/         00_catalogo_esquemas.sql      catálogo, esquemas y volume (una sola vez)
 ├── etl/         01_bronze.sql                 ingesta: 7 tablas con metadata de ingesta
-│                02_silver.sql                 limpieza y reglas de negocio RS01-RS11
+│                02_silver.sql                 limpieza y reglas de negocio RS01-RS12
 │                03_dim_estandar_scd2.sql      dim_estandar con historial (SCD tipo 2)
 │                04_gold.sql                   dimensiones, hechos, bitácora, vistas, optimización, PK/FK
 ├── calidad/     05_calidad.sql                50 reglas DQ01-DQ50, cuarentena y puerta de calidad
@@ -127,11 +127,11 @@ Todo se ejecuta desde la raíz del repositorio, en PowerShell.
 |---|---|---|---|
 | Landing | Guarda los libros tal cual llegan | `tools/subir_fuentes.ps1` (`databricks fs cp`) a un volume administrado de Unity Catalog | 5 libros |
 | Bronze | Una tabla Delta por hoja, sin correcciones, con metadata de ingesta (`_source_file`, `_source_sheet`, `_source_row`, `_source_modified`, `_ingestion_timestamp`, `_rescued_data`) | `read_files` con formato `excel`; `CREATE OR REPLACE` (idempotente); nombres de columna como en Excel | 7 tablas |
-| Silver | Tipos, nulos, duplicados y reglas de negocio RS01–RS11. Ningún registro se borra: lo dudoso se marca | SQL con CTEs encadenadas | `determinaciones` 30.338 · `remisiones` 958 · `remisiones_bd_ordenes` 643 · `muestras_recibidas` 10.381 · `estandares` 22 · `parametros` 4 |
+| Silver | Tipos, nulos, duplicados y reglas de negocio RS01–RS12. Ningún registro se borra: lo dudoso se marca | SQL con CTEs encadenadas | `determinaciones` 30.338 · `remisiones` 958 · `remisiones_bd_ordenes` 643 · `muestras_recibidas` 10.381 · `estandares` 22 · `parametros` 4 |
 | `dim_estandar` | Historial de los materiales de referencia | `MERGE` que cierra la versión que cambió + `INSERT` de la versión nueva | 24 versiones, 22 vigentes |
 | Gold | Constelación de hechos (dos hechos que comparten dimensiones), bitácora de ejecución y una vista por pregunta. Reglas RG04–RG14 | Tablas `dim_` y `fact_`, PK/FK informativas, liquid clustering en `fact_determinacion` | ver sección 7 |
 | Calidad | 50 reglas de 5 tipos sobre las tres capas, cuarentena y puerta de calidad | Resultados en `gold.calidad_resultados`; `assert_true` detiene el job si falla una regla `ERROR` | 26 `ERROR` sin fallos · 24 `AVISO` |
-| Orquestación | Corre las capas en orden y se detiene ante un fallo | Lakeflow Jobs, tareas de notebook SQL en el warehouse serverless, 1 reintento por tarea, programación diaria 18:00 (America/Bogota) en pausa | 5/5 `SUCCESS` en 2 min 6 s |
+| Orquestación | Corre las capas en orden y se detiene ante un fallo | Lakeflow Jobs, tareas de notebook SQL en el warehouse serverless, 1 reintento por tarea, programación diaria 18:00 (America/Bogota) en pausa | 5/5 `SUCCESS` en entre 2 y 4 minutos |
 
 `silver.determinaciones` concilia con Bronze: 18.156 filas del libro activo + 12.182 del libro anterior con fecha previa al 2026-06-30 = 30.338 (RS01, la eliminación de duplicados entre libros).
 
@@ -150,6 +150,7 @@ Todo se ejecuta desde la raíz del repositorio, en PowerShell.
 | RS09 | Rellena hacia abajo la remisión de las muestras físicas (Excel la escribe solo en la primera fila) |
 | RS10 | Marca, sin borrar, las filas sin posición y las claves hoja + posición repetidas |
 | RS11 | Reconstruye las remisiones que no están en el libro de recepción (`silver.remisiones_bd_ordenes`, 643): `fecha_recepcion = min(fecha_hoja)` de la remisión, `cliente = mode(cliente_hoja)` (el nombre más frecuente) y `muestras_en_bd_ordenes` = códigos de muestra distintos |
+| RS12 | Una fracción de retalla (`+150` o `-150` en el código de muestra) es `EF-RET` aunque el libro la registre como `EF-GRV`. Se conserva `metodo_original` y la fila queda marcada con `metodo_corregido`: 931 filas de 37 remisiones. Sin esta regla esas filas entraban al indicador de plazo de 30 h, que es solo de `EF-GRV` |
 
 `fecha_hoja` es la columna `Fecha` de BD ordenes. Por qué sirve como recepción: lo indicó el responsable del laboratorio y los datos lo confirman. Donde existen las dos fuentes (18.144 filas), la diferencia con el libro de recepción tiene mediana 0 h y 16.793 filas difieren menos de 1 hora.
 
@@ -205,7 +206,7 @@ Vistas de métricas: `v_pre1_muestras_dia`, `v_pre1_pendientes`, `v_pre2_tiempo_
 | Por muestra | Recepción de la remisión | `Fecha reporte` de cada determinación reportada | `fact_determinacion.horas_respuesta`, `en_plazo` | % de determinaciones `EF-GRV` reportadas en ≤ 30 h (meta 90 %) y mediana de horas |
 | Por remisión | Recepción de la remisión | Primer reporte / último reporte de la remisión | `fact_remision.horas_primera_entrega`, `horas_entrega_completa` | Promedio de horas a la primera entrega y % de remisiones con primera entrega en ≤ 30 h. Todas las remisiones pesan igual |
 
-Las horas son corridas (no hábiles). Resultado en todo el año: `EF-GRV` 16.442 de 18.732 en plazo (87,8 %), mediana 21,2 h. Remisiones pendientes: 9.
+Las horas son corridas (no hábiles). Resultado en todo el año: `EF-GRV` 16.341 de 18.483 en plazo (88,4 %), mediana 21,2 h. Remisiones pendientes: 9.
 
 ## 8. Calidad de datos
 
@@ -244,7 +245,7 @@ Cómo se calcula cada indicador: [docs/modelo_datos.md](docs/modelo_datos.md), s
 | # | Componente | Dónde está | Evidencia |
 |---|---|---|---|
 | 1 | Bronze: ingesta y almacenamiento | `ddl/00_catalogo_esquemas.sql`, `tools/subir_fuentes.ps1`, `etl/01_bronze.sql` | Filas por tabla en esta página y en DQ19–DQ25 de `evidencias/calidad_resultados.txt`; muestra de datos en vivo en el workspace |
-| 2 | Silver: transformación y limpieza | `etl/02_silver.sql` (RS01–RS11) | Conciliación 18.156 + 12.182 = 30.338 (DQ30); cuarentena por motivo en `evidencias/calidad_resultados.txt` |
+| 2 | Silver: transformación y limpieza | `etl/02_silver.sql` (RS01–RS12) | Conciliación 18.156 + 12.182 = 30.338 (DQ30); cuarentena por motivo en `evidencias/calidad_resultados.txt` |
 | 3 | Gold: modelo dimensional y métricas | `etl/04_gold.sql`, `docs/modelo_datos.md` | Unicidad del grano y huérfanos (DQ11–DQ17, DQ34–DQ43) en `evidencias/calidad_resultados.txt` |
 | 4 | SCD tipo 2 | `etl/03_dim_estandar_scd2.sql`, `demo/scd2_demostracion.sql` | `evidencias/scd2_demostracion.txt` (estándar inventado `STD-DEMO`: alta, cambio, historial, uso en el tiempo, cierre) |
 | 5 | Calidad de datos | `calidad/05_calidad.sql` | `evidencias/calidad_resultados.txt` |

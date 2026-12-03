@@ -1,12 +1,12 @@
-Job: pipeline_laboratorio (job_id 420543096008662)   Ejecucion: run_id 366145916317328   Interfaz: /jobs/420543096008662/runs/366145916317328
-Inicio: 2026-12-03 15:50:14   Fin: 2026-12-03 15:52:20   Duracion total: 2m 06s
+Job: pipeline_laboratorio (job_id 420543096008662)   Ejecucion: run_id 775306721433592   Interfaz: /jobs/420543096008662/runs/775306721433592
+Inicio: 2026-12-03 16:25:09   Fin: 2026-12-03 16:28:53   Duracion total: 3m 44s
 
 tarea             depende_de        ciclo      resultado intento inicio              duracion mensaje
 -----             ----------        -----      --------- ------- ------              -------- -------
-bronze                              TERMINATED SUCCESS         0 2026-12-03 15:50:14 0m 33s          
-silver            bronze            TERMINATED SUCCESS         0 2026-12-03 15:50:47 0m 13s          
-dim_estandar_scd2 silver            TERMINATED SUCCESS         0 2026-12-03 15:51:01 0m 08s          
-gold              dim_estandar_scd2 TERMINATED SUCCESS         0 2026-12-03 15:51:09 0m 43s          
-calidad           gold              TERMINATED SUCCESS         0 2026-12-03 15:51:53 0m 27s          
+bronze                              TERMINATED SUCCESS         0 2026-12-03 16:25:09 0m 40s          
+silver            bronze            TERMINATED SUCCESS         0 2026-12-03 16:25:49 0m 18s          
+dim_estandar_scd2 silver            TERMINATED SUCCESS         0 2026-12-03 16:26:08 0m 09s          
+gold              dim_estandar_scd2 TERMINATED SUCCESS         0 2026-12-03 16:26:17 1m 21s          
+calidad           gold              TERMINATED SUCCESS         0 2026-12-03 16:27:38 1m 15s          
 
 RESULTADO GLOBAL: SUCCESS

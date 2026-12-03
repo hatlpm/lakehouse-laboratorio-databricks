@@ -10,7 +10,7 @@
 -- MAGIC | Severidad | `ERROR`: rompe el modelo (clave nula o repetida, capa que pierde filas, huérfano, intervalo SCD inválido). La puerta de calidad (última celda) falla y el job termina en FAILED · `AVISO`: el registro se marca y sigue |
 -- MAGIC | Qué pasa con los que incumplen | Ningún registro se borra (L31). Un `AVISO` deja la fila en Silver y en Gold y la lista en `silver.cuarentena_determinaciones` con el código de la regla, para corregirla en el origen. Un `ERROR` no borra nada: el job termina en FAILED y avisa. Limitación: como calidad corre después de `gold`, las tablas de Gold ya quedaron recargadas; la mejora es validar en un esquema de preparación antes de publicar |
 -- MAGIC | Forma | Cada celda `INSERT` mide un grupo de reglas con una CTE (`UNION ALL` de una consulta por regla) y comparte `ejecutado_en` con las demás celdas. `count_if(condición)` equivale al patrón `SUM(CASE WHEN condición THEN 1 ELSE 0 END)` del curso y devuelve 0, no nulo, en una tabla vacía. `pct_cumple` se trunca a 2 decimales: solo marca 100 si ninguna fila incumple |
--- MAGIC | Fundamento | Guía, componente 5 · semana 9 del curso: Data Quality como task del workflow (row counts por capa, null checks, integridad referencial, range checks) · reglas RS01 a RS11 de Silver y RG01 a RG03 del SCD tipo 2 |
+-- MAGIC | Fundamento | Guía, componente 5 · semana 9 del curso: Data Quality como task del workflow (row counts por capa, null checks, integridad referencial, range checks) · reglas RS01 a RS12 de Silver y RG01 a RG03 del SCD tipo 2 |
 
 -- COMMAND ----------
 

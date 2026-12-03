@@ -7,7 +7,7 @@
 -- MAGIC | Entradas | `laboratorio.bronze`: `bd_ordenes_anterior`, `bd_ordenes_activo`, `remisiones`, `muestras_fisicas`, `muestras_digitales`, `estandares`, `constantes_duplicados` |
 -- MAGIC | Salidas | 6 tablas en `laboratorio.silver`: `determinaciones`, `remisiones`, `muestras_recibidas`, `estandares`, `parametros`, `remisiones_bd_ordenes` |
 -- MAGIC | Forma de carga | Carga completa (`CREATE OR REPLACE`). Ejecutar dos veces da el mismo resultado (idempotencia) |
--- MAGIC | Reglas | RS01 unión sin solape · RS02 método · RS03 tipo de control · RS04 clase y origen del control · RS05 tenor · RS06 vacíos · RS07 remisión y reanálisis · RS08 reportada · RS09 relleno de remisión · RS10 marcas de posición · RS11 recepción de las remisiones que no están en el libro de recepción |
+-- MAGIC | Reglas | RS01 unión sin solape · RS02 método · RS03 tipo de control · RS04 clase y origen del control · RS05 tenor · RS06 vacíos · RS07 remisión y reanálisis · RS08 reportada · RS09 relleno de remisión · RS10 marcas de posición · RS11 recepción de las remisiones que no están en el libro de recepción · RS12 fracción de retalla registrada como EF-GRV |
 -- MAGIC | Principio | Ningún registro se borra (L31): limpiar es transformar y marcar. RS01 es la eliminación de duplicados de la guía |
 -- MAGIC | Metadata | Cada tabla conserva `_ingestion_timestamp` (bronze) y agrega `_silver_timestamp` |
 -- MAGIC | Fundamento | Guía, componente 2 · sección 7.2 a 7.4 del diseño aprobado |
@@ -44,9 +44,12 @@ normalizado AS (
     nullif(trim(codigo_muestra), '')                                    AS codigo_muestra,
     metodo                                                              AS metodo_original,
     -- RS02: EF-AAS es el mismo método que EF-AA; vacío queda como SIN METODO
+    -- RS12: una fracción de retalla (+150 o -150 en el código de muestra) es EF-RET aunque esté registrada como EF-GRV
     CASE WHEN nullif(trim(metodo), '') IS NULL THEN 'SIN METODO'
          WHEN upper(trim(metodo)) = 'EF-AAS' THEN 'EF-AA'
+         WHEN upper(trim(metodo)) = 'EF-GRV' AND codigo_muestra RLIKE '([+] ?150|(^|[ (])- ?150)([^0-9]|$)' THEN 'EF-RET'
          ELSE upper(trim(metodo)) END                                   AS metodo,
+    coalesce(upper(trim(metodo)) = 'EF-GRV' AND codigo_muestra RLIKE '([+] ?150|(^|[ (])- ?150)([^0-9]|$)', false) AS metodo_corregido,
     nullif(trim(hoja), '')                                              AS hoja_trabajo_id,
     CAST(posicion AS INT)                                               AS posicion_hornada,
     coalesce(nullif(trim(estado), ''), 'Sin estado')                    AS estado_muestra,  -- RS06
@@ -88,7 +91,7 @@ marcado AS (
   FROM clasificado
 )
 SELECT determinacion_id, libro_origen, fila_origen, fecha_hoja, remision_id_original, remision_id,
-       es_reanalisis, cliente_hoja, codigo_muestra, metodo_original, metodo, hoja_trabajo_id,
+       es_reanalisis, cliente_hoja, codigo_muestra, metodo_original, metodo, metodo_corregido, hoja_trabajo_id,
        posicion_hornada, estado_muestra, tenor_au_gton, tenor_invalido, fecha_reporte, tipo_muestra,
        muestra_control, clase_control, origen_control, es_control_interno, codigo_du,
        -- RS08: reportada = Cumple o Repeticion y no es control interno (DA-24)
